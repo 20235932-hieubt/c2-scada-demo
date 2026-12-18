@@ -31,7 +31,7 @@ type Binding = {
 };
 const editable =
   /^(Lý do dừng|Ý kiến trưởng ca|Mô tả|Nội dung cập nhật|Ghi chú bàn giao|Kết luận$|Lý do nghi nhiễu|Bằng chứng  |Kết luận kiểm tra|Phản hồi  )/;
-export function useOperations(id: number, scene?: Item) {
+export function useOperations(id: number, scene?: Item, navigating = false) {
   const navigate = useScreenNavigation();
   const { display } = useContext(Screen);
   const auth = useContext(Auth)!;
@@ -741,6 +741,7 @@ export function useOperations(id: number, scene?: Item) {
       return {
         field: (
           <textarea
+            disabled={navigating}
             className={css.input}
             aria-label={p}
             value={draft[p] || ""}
@@ -898,6 +899,7 @@ export function useOperations(id: number, scene?: Item) {
       return {
         field: (
           <textarea
+            disabled={navigating || id === 55 || id === 61}
             aria-label={p}
             className={css.input}
             placeholder={

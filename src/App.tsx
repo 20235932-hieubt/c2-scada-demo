@@ -205,7 +205,7 @@ export default function App() {
   const transition = useRef<ViewTransition | undefined>(undefined);
   const id = loaded?.id ?? target;
   const source = loaded?.item;
-  const ops = useOperations(id, source);
+  const ops = useOperations(id, source, id !== target);
   const stage = useRef<HTMLElement>(null);
   const pending = id !== target;
   useLayoutEffect(() => {
