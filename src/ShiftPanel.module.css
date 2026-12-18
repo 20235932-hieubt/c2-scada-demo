@@ -1,0 +1,72 @@
+.panel {
+  margin: auto;
+  width: min(580px, 94vw);
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 26px 30px;
+  background: #f2f3f4;
+  color: #242729;
+  border: 1px solid #a8adb1;
+  border-radius: 6px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.panel::backdrop {
+  background: #18232b55;
+}
+.panel form {
+  display: grid;
+  gap: 14px;
+}
+.panel h2 {
+  font-size: 22px;
+  font-weight: 600;
+}
+.panel label,
+.panel section {
+  display: grid;
+  gap: 5px;
+  font-weight: 500;
+}
+.panel input,
+.panel select,
+.panel textarea,
+.panel button {
+  font: inherit;
+  border-radius: 4px;
+  background: white;
+  border: 1px solid #a8adb1;
+  padding: 8px 12px;
+  min-width: 0;
+  text-align: left;
+}
+.panel button {
+  cursor: pointer;
+}
+.panel textarea {
+  min-height: 88px;
+}
+.panel footer {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.panel button[type="submit"] {
+  background: #245d83;
+  color: white;
+  border-color: #245d83;
+}
+.panel button:hover {
+  outline: 2px solid #245d83;
+}
+.panel section {
+  padding-top: 12px;
+  border-top: 1px solid #c4c8cb;
+}
+.panel section p {
+  font-weight: 400;
+}
+.panel [role="status"] {
+  color: #9b3028;
+}

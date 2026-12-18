@@ -1,0 +1,15 @@
+.c2
+.env
+.env.*
+.vercel
+node_modules
+dist
+tests
+test-results
+playwright-report
+visual-results
+references
+*.zip
+*.log
+
+.git

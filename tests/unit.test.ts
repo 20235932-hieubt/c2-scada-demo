@@ -1,0 +1,541 @@
+import { test, expect } from "vitest";
+import { csv, login, matchLog } from "../src/service";
+import { tracks } from "../src/model";
+test("authentication fixture", () => {
+  expect(login.safeParse({ user: "cuong", password: "demo" }).success).toBe(
+    true,
+  );
+  expect(login.safeParse({ user: "cuong", password: "" }).success).toBe(false);
+});
+test("spreadsheet escaping", () =>
+  expect(csv([["=1", 'a"b']])).toEqual('\ufeff"\'=1","a""b"'));
+test("station filter", () =>
+  expect(matchLog(["12", "An", "03"], { "16Trạm": "Trạm 04" })).toBe(false));
+test("shared grid boundaries", () => {
+  const items = [
+    { x: 32, y: 0, w: 608, h: 256, style: 0 },
+    { x: 656, y: 0, w: 608, h: 256, style: 0 },
+  ];
+  expect(tracks(items, "x", 1920).template).toBe("32px 608px 16px 608px 656px");
+});
+
+import { Shift } from "../server/shift";
+import { visible, destination } from "../src/workflow";
+import type { Profile, Role } from "../src/access";
+function actor(user: string, role: Role): Profile {
+  return { user, role, name: user, expires: Date.now() + 10000 };
+}
+const owner = actor("cuong", "operator"),
+  other = actor("van", "operator"),
+  lead = actor("thanh", "lead"),
+  deputy = actor("ha", "lead");
+test("only the chosen supervisor receives a request and the requester receives the decision", () => {
+  const s = new Shift();
+  s.apply(owner, "request", "ha", { reason: "kiểm tra" });
+  expect(visible("lead", s.inbox(lead), 14)).toBe(false);
+  expect(s.apply(lead, "approve", "", {})).toBeTruthy();
+  expect(destination("lead", s.inbox(deputy), 13)).toBe(14);
+  expect(s.inbox(deputy).fields.reqReason).toBe("kiểm tra");
+  s.apply(deputy, "approve", "", {});
+  expect(destination("operator", s.inbox(owner), 13)).toBe(15);
+  expect(visible("operator", s.inbox(other), 15)).toBe(false);
+});
+test("review has separate author, engineer and lead views", () => {
+  const s = new Shift(),
+    engineer = actor("bao", "engineer");
+  s.apply(owner, "review", "", { reason: "kiểm tra" });
+  expect(destination("engineer", s.inbox(engineer), 29)).toBe(30);
+  expect(s.apply(lead, "conclude", "", {})).toBeTruthy();
+  s.apply(engineer, "inspect", "ha", { evidence: "mẫu" });
+  expect(s.inbox(deputy).fields.revEvidence).toBe("mẫu");
+  expect(visible("lead", s.inbox(lead), 31)).toBe(false);
+  s.apply(deputy, "conclude", "", { reply: "đã xem" });
+  expect(visible("operator", s.inbox(other), 32)).toBe(false);
+  expect(s.inbox(owner).fields.revReply).toBe("đã xem");
+});
+test("sender cannot receive and recipient cannot accept twice", () => {
+  const s = new Shift();
+  s.apply(owner, "handover", "van", { note: "ca 1" });
+  expect(visible("operator", s.inbox(owner), 23)).toBe(false);
+  expect(s.inbox(other).fields.shiftNote).toBe("ca 1");
+  expect(s.apply(other, "receive", "", {})).toBeUndefined();
+  expect(s.apply(other, "receive", "", {})).toBeTruthy();
+  expect(s.inbox(owner).shift).toBe("delivered");
+});
+
+import { Ledger } from "../server/store/ledger";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { report, scope } from "../src/analytics";
+import { today } from "../src/records";
+test.each(["confirmed", "rejected", "timeout"])(
+  "recover pending PLC simulation after restart (%s)",
+  (mode) => {
+    const dir = mkdtempSync(join(tmpdir(), "c2-demo-"));
+    try {
+      const file = join(dir, "operations.json");
+      const a = new Ledger(file);
+      expect(
+        a.apply(owner, "request", "ha", {
+          station: "02",
+          pump: "02",
+          reason: "test",
+        }),
+      ).toBeUndefined();
+      expect(a.apply(lead, "approve", "", {})).toBeTruthy();
+      expect(a.apply(deputy, "approve", "", {})).toBeUndefined();
+      expect(a.apply(owner, "confirm", "", {}, mode)).toBeUndefined();
+      expect(a.apply(owner, "confirm", "", {}, mode)).toBeTruthy();
+      const b = new Ledger(file);
+      b.tick(Date.now() + 4000);
+      const c = new Ledger(file);
+      expect(c.data.response).toBe(mode);
+      expect(c.data.logs).toHaveLength(4);
+      expect(c.data.stopped).toEqual(mode === "confirmed" ? ["02-02"] : []);
+      expect(c.apply(owner, "request", "ha", { station: "04" })).toBeTruthy();
+      if (mode === "confirmed") {
+        expect(
+          c.apply(owner, "restart", "", { station: "02", pump: "02" }),
+        ).toBeUndefined();
+        expect(
+          c.apply(owner, "restart", "", { station: "02", pump: "02" }),
+        ).toBeTruthy();
+        c.tick(Date.now() + 4000);
+        expect(new Ledger(file).data.stopped).toEqual([]);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+test("ACK is unique and changes statistics only within scope", () => {
+  const a = new Ledger("");
+  expect(a.apply(owner, "ack", "", { station: "05" })).toBeUndefined();
+  expect(a.apply(other, "ack", "", { station: "05" })).toBeTruthy();
+  expect(a.data.logs.length).toBe(1);
+  expect(report(a.data, { "26Trạm": "Trạm 05" })[1][2]).toBe("100,0%");
+  expect(report(a.data, { "26Trạm": "Trạm 03" })[1][2]).toBe("0,0%");
+  expect(
+    report(a.data, { "26Từ ngày": today(Date.now() + 86400000) })[1][2],
+  ).toBe("—");
+  expect(scope({ "26Trạm": "Trạm 05" }).key).not.toBe(scope({}).key);
+});
+test("handover keeps a snapshot when status changes", () => {
+  const a = new Ledger("");
+  a.apply(owner, "handover", "van", { note: "theo dõi" });
+  a.apply(other, "receive", "", {});
+  const original = structuredClone(a.data.received[0]);
+  expect(original.note).toBe("theo dõi");
+  a.apply(lead, "assign", "lan", {});
+  a.apply(lead, "finish", "", {
+    resolution: "resolved",
+    source: "BB-01",
+    result: "done",
+  });
+  expect(a.data.received[0]).toEqual(original);
+});
+
+test("multiple cases have independent assignment, selection and revision", () => {
+  const a = new Ledger("");
+  a.apply(lead, "assign", "lan", { ticket: "INC-103" });
+  a.apply(owner, "create", "", { description: "mới", station: "05" });
+  expect(a.inbox(lead).shared.active).toBe("INC-103");
+  expect(a.inbox({ ...lead }).shared.active).toBe("INC-104");
+  expect(
+    a.apply(lead, "selectTicket", "", { ticket: "INC-104" }),
+  ).toBeUndefined();
+  expect(a.inbox(lead).shared.active).toBe("INC-104");
+  a.apply(deputy, "selectTicket", "", { ticket: "INC-103" });
+  expect(a.inbox(lead).shared.active).toBe("INC-104");
+  expect(
+    a.apply(deputy, "finish", "", {
+      resolution: "resolved",
+      source: "BB-01",
+      ticket: "INC-103",
+      revision: "0",
+      result: "cũ",
+    }),
+  ).toBeTruthy();
+  expect(
+    a.apply(deputy, "finish", "", {
+      resolution: "resolved",
+      source: "BB-01",
+      ticket: "INC-103",
+      revision: "1",
+      result: "không phụ trách",
+    }),
+  ).toBeTruthy();
+  const duty = actor("thanh", "lead");
+  a.apply(duty, "selectTicket", "", { ticket: "INC-103" });
+  expect(
+    a.apply(duty, "finish", "", {
+      resolution: "resolved",
+      source: "BB-01",
+      ticket: "INC-103",
+      revision: "1",
+      result: "đã xử lý",
+    }),
+  ).toBeUndefined();
+  expect(a.inbox(deputy).incident).toBe("done");
+  expect(a.inbox(lead).incident).toBe("new");
+});
+
+test("independent approvals, per-pump locking, failed commands and linked receipt", () => {
+  const a = new Ledger("");
+  const first = { station: "03", pump: "02", reason: "Tiếng rung" };
+  expect(a.apply(owner, "request", "thanh", first)).toBeUndefined();
+  const request = a.inbox(owner).fields.reqId;
+  expect(a.apply(other, "request", "ha", first)).toBeTruthy();
+  expect(
+    a.apply(other, "request", "ha", { ...first, station: "06" }),
+  ).toBeUndefined();
+  expect(a.inbox(lead).jobs.map((j) => j.id)).toEqual([request]);
+  expect(a.inbox(other).fields.reqId).not.toBe(request);
+  expect(a.apply(deputy, "approve", "", { request })).toBeTruthy();
+  expect(a.apply(lead, "approve", "", { request })).toBeUndefined();
+  expect(a.apply(deputy, "approve", "", {})).toBeUndefined();
+  expect(a.apply(other, "confirm", "", { request })).toBeTruthy();
+  expect(a.apply(owner, "confirm", "", { request }, "timeout")).toBeUndefined();
+  expect(a.apply(other, "confirm", "", {}, "confirmed")).toBeUndefined();
+  expect(a.overview().pending).toHaveLength(2);
+  a.tick(Date.now() + 5000);
+  expect(a.inbox(owner).shared.response).toBe("timeout");
+  expect(a.inbox(other).shared.response).toBe("confirmed");
+  expect(a.overview().unverified).toEqual(["03-02"]);
+  expect(a.overview().stopped).toEqual(["06-02"]);
+  expect(a.apply(owner, "request", "thanh", first)).toBeTruthy();
+  expect(a.apply(owner, "restart", "", first)).toBeTruthy();
+  const command = a.inbox(owner).fields.reqCmd;
+  expect(
+    a.data.logs.filter((l) => l.ref === command && l.detail.includes(request)),
+  ).toHaveLength(2);
+  expect(
+    a.apply(owner, "create", "", {
+      ...first,
+      description: "Chưa xác minh",
+      command,
+    }),
+  ).toBeUndefined();
+  expect(
+    a.apply(owner, "handover", "van", { note: "Chờ xác minh" }),
+  ).toBeUndefined();
+  const recipient = a.inbox(other);
+  expect(recipient.shift).toBe("incoming");
+  expect(a.data.received).toHaveLength(0);
+  expect(a.apply(other, "receive", "", { handover: "SH-999" })).toBeTruthy();
+  expect(
+    a.apply(other, "receive", "", { handover: recipient.fields.shiftId }),
+  ).toBeUndefined();
+  expect(a.data.received[0].open.join(" ")).toContain(command);
+  expect(a.data.received[0].open.join(" ")).toContain(request);
+  expect(a.inbox(lead).shared.received).toEqual([]);
+});
+test("independent review of water level and pump pressure returns to the right operator", () => {
+  const a = new Ledger(""),
+    engineer = actor("bao", "engineer");
+  for (const [p, station] of [
+    [owner, "05"],
+    [other, "03"],
+  ] as const)
+    expect(
+      a.apply(p, "review", "", { station, reason: station }),
+    ).toBeUndefined();
+  const review = a.inbox(owner).fields.revId;
+  expect(a.inbox(engineer).jobs).toHaveLength(2);
+  expect(a.apply(other, "selectWork", "", { id: review })).toBeTruthy();
+  expect(a.apply(engineer, "selectWork", "", { id: review })).toBeUndefined();
+  expect(a.inbox(engineer).fields.revReason).toBe("05");
+  expect(
+    a.apply(engineer, "inspect", "ha", {
+      review,
+      evidence: "Thiếu dữ liệu",
+      conclusion: "Chưa đủ bằng chứng",
+      proposal: "repair",
+    }),
+  ).toBeUndefined();
+  expect(a.inbox(engineer).fields.revStation).toBe("03");
+  expect(a.inbox(lead).review).toBe("none");
+  expect(a.inbox(deputy).fields.revProposal).toBe("repair");
+  expect(
+    a.apply(deputy, "conclude", "", { review, reply: "Kiểm tra tại chỗ" }),
+  ).toBeUndefined();
+  expect(a.inbox(owner).fields.revReply).toBe("Kiểm tra tại chỗ");
+  expect(a.inbox(other).review).toBe("sent");
+  expect(a.inbox(other).fields.revReply).toBe("");
+  expect(a.inbox(other).shared.logs.find((l) => l.ref === review)?.detail).toBe(
+    "",
+  );
+  expect(a.data.ack).toEqual({});
+  expect(a.inbox(owner).shared.openReviews).toEqual(["03"]);
+});
+test("role restrictions and scoped technician assignment survive unrelated new cases", () => {
+  const a = new Ledger(""),
+    lan = actor("lan", "maintenance"),
+    minh = actor("minh", "maintenance"),
+    manager = actor("dung", "manager");
+  expect(a.apply(manager, "ack", "", { station: "05" })).toBeTruthy();
+  expect(a.apply(lead, "ack", "", { station: "05" })).toBeTruthy();
+  expect(a.apply(lead, "assign", "lan", {})).toBeUndefined();
+  expect(
+    a.apply(owner, "create", "", { description: "Sự cố 06", station: "06" }),
+  ).toBeUndefined();
+  expect(a.inbox(lan).shared.active).toBe("INC-103");
+  expect(a.inbox(minh).shared.tickets).toEqual([]);
+  expect(a.apply(minh, "selectTicket", "", { ticket: "INC-103" })).toBeTruthy();
+  expect(
+    a.apply(lan, "finish", "", {
+      resolution: "resolved",
+      source: "BB-01",
+      result: "xong",
+    }),
+  ).toBeTruthy();
+  expect(a.apply(lan, "update", "", { result: "Đã kiểm tra" })).toBeUndefined();
+  expect(a.inbox(lan).incident).toBe("saved");
+  expect(a.apply(manager, "assign", "minh", {})).toBeTruthy();
+  expect(report(a.data, {})[1].slice(1)).toEqual(["—", "0,0%", "—"]);
+});
+
+test("handover withdrawal invalidates the old receipt and keeps open items", () => {
+  const l = new Ledger("");
+  expect(l.apply(owner, "handover", "van", {})).toBeUndefined();
+  const id = l.inbox(other).fields.shiftId;
+  expect(l.apply(other, "withdraw", "", { handover: id })).toBeTruthy();
+  expect(l.apply(owner, "withdraw", "", { handover: id })).toBeUndefined();
+  expect(l.inbox(other).shift).toBe("none");
+  expect(l.apply(owner, "handover", "van", {})).toBeUndefined();
+  expect(l.inbox(other).fields.shiftId).not.toBe(id);
+  expect(l.apply(other, "receive", "", { handover: id })).toBeTruthy();
+  expect(l.data.tickets).toHaveLength(2);
+});
+test("new duty requires acceptance and preserves named decisions and old assignee history", () => {
+  const l = new Ledger("");
+  l.apply(owner, "request", "thanh", { reason: "kiểm tra", station: "03" });
+  l.apply(lead, "assign", "lan", {});
+  expect(
+    l.apply(deputy, "offerDuty", "thanh", { dutyRevision: "0" }),
+  ).toBeTruthy();
+  expect(
+    l.apply(lead, "offerDuty", "ha", { dutyRevision: "0" }),
+  ).toBeUndefined();
+  expect(l.inbox(deputy).canSupervise).toBe(false);
+  expect(
+    l.apply(deputy, "acceptDuty", "", { dutyRevision: "1" }),
+  ).toBeUndefined();
+  expect(l.apply(deputy, "approve", "", {})).toBeTruthy();
+  expect(l.apply(lead, "approve", "", {})).toBeUndefined();
+  expect(
+    l.apply(lead, "finish", "", {
+      resolution: "resolved",
+      source: "BB-01",
+      result: "Cũ",
+    }),
+  ).toBeTruthy();
+  expect(
+    l.apply(deputy, "reassign", "minh", {
+      ticket: "INC-103",
+      revision: "1",
+      note: "Đổi ca",
+    }),
+  ).toBeTruthy();
+  expect(
+    l.apply(deputy, "reassign", "minh", {
+      ticket: "INC-103",
+      revision: "2",
+      note: "Đổi ca",
+    }),
+  ).toBeUndefined();
+  expect(l.inbox(actor("lan", "maintenance")).shared.tickets).toEqual([]);
+  expect(l.inbox(actor("minh", "maintenance")).assigned).toBe(true);
+  expect(
+    l.apply(other, "create", "", { description: "Báo mới", station: "06" }),
+  ).toBeUndefined();
+  expect(l.data.tickets[0].supervisor).toBe("ha");
+});
+test("a supervisor can turn an engineer repair proposal into exactly one linked ticket", () => {
+  const l = new Ledger(""),
+    engineer = actor("bao", "engineer");
+  l.apply(owner, "review", "", { station: "05", reason: "Kiểm tra" });
+  l.apply(engineer, "inspect", "ha", {
+    evidence: "Bất thường",
+    proposal: "repair",
+    conclusion: "Kiểm tra đầu đo",
+  });
+  const review = l.inbox(deputy).fields.revId;
+  const fields = { review, reply: "Đã tiếp nhận", repair: "yes" };
+  expect(l.apply(lead, "conclude", "", fields)).toBeTruthy();
+  expect(l.apply(deputy, "conclude", "", fields)).toBeUndefined();
+  expect(l.apply(deputy, "conclude", "", fields)).toBeTruthy();
+  expect(l.inbox(owner).fields.revTicket).toBe("INC-104");
+  expect(l.data.tickets.filter((t) => t.review === review)).toHaveLength(1);
+  expect(l.data.tickets[0].supervisor).toBe("ha");
+  expect(l.data.tickets[0].description).toContain("Bất thường");
+});
+test("timeout cannot be closed prematurely, unavailable readings keep lock, verification persists", () => {
+  const dir = mkdtempSync(join(tmpdir(), "c2-readback-")),
+    file = join(dir, "operations.json");
+  const before = process.env.VITE_MOCK_READBACK;
+  try {
+    const l = new Ledger(file);
+    l.apply(owner, "request", "thanh", {
+      station: "03",
+      pump: "02",
+      reason: "Kiểm tra",
+    });
+    l.apply(lead, "approve", "", {});
+    l.apply(owner, "confirm", "", {}, "timeout");
+    l.tick(Date.now() + 3000);
+    const command = l.inbox(owner).fields.reqCmd;
+    l.apply(owner, "create", "", {
+      station: "03",
+      pump: "02",
+      description: "Mất phản hồi",
+      command,
+    });
+    l.apply(lead, "selectTicket", "", { ticket: "INC-104" });
+    l.apply(lead, "assign", "lan", {});
+    expect(
+      l.apply(lead, "finish", "", {
+        resolution: "resolved",
+        source: "BB-01",
+        result: "Chưa có dữ liệu",
+      }),
+    ).toBeTruthy();
+    expect(l.apply(lead, "verify", "", { command })).toBeTruthy();
+    l.apply(actor("lan", "maintenance"), "update", "", {
+      result: "Đã kiểm tra",
+    });
+    process.env.VITE_MOCK_READBACK = "unavailable";
+    expect(l.apply(lead, "verify", "", { command })).toBeTruthy();
+    expect(l.overview().unverified).toContain("03-02");
+    process.env.VITE_MOCK_READBACK = "stopped";
+    expect(l.apply(deputy, "verify", "", { command })).toBeTruthy();
+    expect(l.apply(owner, "verify", "", { command })).toBeTruthy();
+    expect(l.apply(lead, "verify", "", { command })).toBeUndefined();
+    expect(l.apply(lead, "verify", "", { command })).toBeTruthy();
+    expect(
+      l.apply(lead, "finish", "", {
+        resolution: "resolved",
+        source: "BB-01",
+        result: "Đã đối soát",
+      }),
+    ).toBeUndefined();
+    const reloaded = new Ledger(file);
+    expect(reloaded.overview().stopped).toEqual(["03-02"]);
+    expect(reloaded.overview().unverified).toEqual([]);
+    expect(reloaded.inbox(owner).shared.response).toBe("timeout");
+    expect(reloaded.inbox(owner).shared.outstanding).toEqual([]);
+    expect(report(reloaded.data, {})[6][2]).toBe("0");
+  } finally {
+    if (before === undefined) delete process.env.VITE_MOCK_READBACK;
+    else process.env.VITE_MOCK_READBACK = before;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("quality events and verified comparison are scoped to one date range, station and shift", () => {
+  const l = new Ledger(""),
+    manager = actor("dung", "manager"),
+    filter = { "26Trạm": "Trạm 03" };
+  const key = scope(filter).key;
+  for (const category of [
+    "Lỗi thao tác",
+    "Cảnh báo bị bỏ sót",
+    "Cảnh báo tạm gác",
+  ]) {
+    const f = { station: "03", category, note: "Biên bản 22" };
+    expect(l.apply(owner, "quality", "", f)).toBeTruthy();
+    expect(l.apply(lead, "quality", "", f)).toBeUndefined();
+    expect(l.apply(lead, "quality", "", f)).toBeTruthy();
+  }
+  const fields = {
+    key,
+    source: "Biên bản đối chiếu",
+    previous: "0",
+    v0: "98,5",
+    v1: "32",
+    v2: "4",
+    v3: "0",
+    v4: "1",
+    v5: "2",
+  };
+  expect(l.apply(lead, "baseline", "", fields)).toBeTruthy();
+  expect(
+    l.apply(manager, "baseline", "", { ...fields, v0: "101" }),
+  ).toBeTruthy();
+  expect(l.apply(manager, "baseline", "", fields)).toBeUndefined();
+  expect(l.apply(manager, "baseline", "", fields)).toBeTruthy();
+  expect(
+    report(l.data, filter)
+      .slice(3, 6)
+      .map((r) => r[3]),
+  ).toEqual(["-3", "+1", "0"]);
+  expect(report(l.data, { "26Trạm": "Trạm 05" })[3].slice(1)).toEqual([
+    "—",
+    "0",
+    "—",
+  ]);
+});
+
+import { demoShift } from "../server/store/demo";
+test("demo preserves role-specific queues after JSON storage", () => {
+  const l = Ledger.restore(JSON.parse(JSON.stringify(demoShift().ledger)));
+  expect(
+    l.inbox(actor("lan", "maintenance")).shared.tickets.map((t) => t.id),
+  ).toEqual(["INC-103"]);
+  expect(
+    l.inbox(actor("minh", "maintenance")).shared.tickets.map((t) => t.id),
+  ).toEqual(["INC-105", "INC-104"]);
+  const first = l.inbox(actor("thanh", "lead")).jobs;
+  const second = l.inbox(actor("ha", "lead")).jobs;
+  expect(first).toHaveLength(1);
+  expect(second).toHaveLength(1);
+  expect(first[0].id).not.toBe(second[0].id);
+  expect(l.inbox(actor("bao", "engineer")).jobs).toHaveLength(1);
+});
+
+test.each(["confirmed", "rejected", "timeout"])(
+  "restart waits for PLC %s",
+  (mode) => {
+    const l = new Ledger("");
+    l.data.stopped.push("03-02");
+    const fields = { station: "03", pump: "02" };
+    expect(l.apply(owner, "restart", "", fields, mode)).toBeUndefined();
+    expect(l.inbox(owner).shared?.response).toBe("pending");
+    expect(l.apply(other, "restart", "", fields)).toBeTruthy();
+    const restored = Ledger.restore(JSON.parse(JSON.stringify(l.snapshot())));
+    restored.tick(Date.now() + 3000);
+    expect(restored.inbox(owner).shared?.response).toBe(mode);
+    expect(restored.data.stopped.includes("03-02")).toBe(mode !== "confirmed");
+    if (mode === "timeout") expect(restored.data.unverified).toContain("03-02");
+  },
+);
+test("incomplete evidence keeps review open and case needs source", () => {
+  const l = new Ledger("");
+  l.apply(lead, "assign", "lan", {});
+  expect(
+    l.apply(lead, "finish", "", { result: "Chưa nhận phản hồi" }),
+  ).toBeTruthy();
+  expect(
+    l.apply(lead, "escalate", "", {
+      contact: "waiting",
+      note: "Test",
+      follow: "Thành",
+    }),
+  ).toBeUndefined();
+  l.apply(owner, "review", "", { station: "05", reason: "Test" });
+  const review = l.inbox(owner).fields.revId;
+  l.apply(actor("bao", "engineer"), "inspect", "thanh", {
+    review,
+    evidence: "test",
+    conclusion: "test",
+  });
+  expect(
+    l.apply(lead, "conclude", "", {
+      review,
+      decision: "more",
+      reply: "Bổ sung",
+    }),
+  ).toBeUndefined();
+  expect(l.inbox(owner).shared?.openReviews).toContain("05");
+  expect(l.inbox(actor("bao", "engineer")).review).toBe("sent");
+});

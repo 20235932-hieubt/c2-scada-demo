@@ -1,0 +1,146 @@
+export type EventRow = {
+  at: number;
+  actor: string;
+  station: string;
+  action: string;
+  ref: string;
+  result: string;
+  detail: string;
+};
+export type Receipt = {
+  id: string;
+  sender: string;
+  recipient: string;
+  note: string;
+  at: number;
+  open: string[];
+  alarms: string[];
+};
+export type Ticket = {
+  review?: string;
+  takenBy?: string;
+  followUp?: string;
+  verifiedBy?: string;
+  source?: string;
+  readback?: "running" | "stopped";
+  verifiedAt?: number;
+  supervisor?: string;
+  device?: string;
+  command?: string;
+  assignee?: string;
+  revision?: number;
+  id: string;
+  owner: string;
+  station: string;
+  description: string;
+  status: string;
+  worker: string;
+  result: string;
+  at: number;
+  lead: string;
+};
+export type ResponseState =
+  "idle" | "pending" | "confirmed" | "rejected" | "timeout";
+export type Job = {
+  id: string;
+  kind: "request" | "review";
+  station: string;
+  pump: string;
+  actor: string;
+  status: string;
+  target: number;
+};
+export type Baseline = { values: number[]; source: string; at: number };
+export type Shared = {
+  duty?: { current: string; next?: string; revision: number };
+  handoverSeq?: number;
+  onShift?: string;
+  pendingShift?: boolean;
+  openCount?: number;
+  baselines?: Record<string, Baseline>;
+  qualitySince?: number;
+  pending?: string[];
+  unverified?: string[];
+  outstanding?: string[];
+  openReviews?: string[];
+
+  version: number;
+  logs: EventRow[];
+  ack: Record<string, { by: string; at: number }>;
+  stopped: string[];
+  response: ResponseState;
+  restart?: { by: string; station: string; pump: string; ref: string };
+  received: Receipt[];
+  reports: Record<string, string>;
+  tickets: Ticket[];
+  started: number;
+  active: string;
+};
+export const today = (at = Date.now()) =>
+  new Date(at).toLocaleDateString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+export const clock = (at = Date.now()) =>
+  new Date(at).toLocaleTimeString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+export const iso = (v: string) => v.split("/").reverse().join("");
+export const pumpKey = (station: string, pump: string) => station + "-" + pump;
+export const titles: Record<string, string> = {
+  request: "Xin quyền dừng",
+  approve: "Phê duyệt",
+  reject: "Từ chối",
+  confirm: "Dừng bơm",
+  takeCase: "Nhận việc",
+  escalate: "Chuyển cấp",
+  restart: "Bật bơm",
+  handover: "Gửi bàn giao",
+  receive: "Nhận ca",
+  review: "Gắn cờ nghi nhiễu",
+  inspect: "Kiểm tra tín hiệu",
+  conclude: "Kết luận rà soát",
+  create: "Lập sự cố",
+  assign: "Phân công",
+  update: "Cập nhật sự cố",
+  finish: "Hoàn thành sự cố",
+  ack: "Tiếp nhận cảnh báo",
+  report: "Lưu kết luận",
+  baseline: "Nhập số đối chiếu",
+  quality: "Ghi nhận ngoại lệ",
+  verify: "Đối soát PLC",
+  reassign: "Đổi người xử lý",
+  withdraw: "Thu hồi bàn giao",
+  offerDuty: "Giao trực",
+  acceptDuty: "Nhận trực",
+  cancelDuty: "Hủy giao trực",
+};
+export const alarmNames: Record<string, string> = {
+  "03": "Áp suất cao",
+  "05": "Mực nước cao",
+  "04": "Mất kết nối",
+};
+
+export const stations: Record<number, string> = {
+  1: "01",
+  2: "03",
+  3: "04",
+  4: "03",
+  6: "03",
+  7: "03",
+  12: "04",
+  27: "03",
+  28: "03",
+  80: "02",
+  81: "05",
+  82: "06",
+  83: "05",
+  84: "03",
+};
+export function stationRoute(code: string, shared?: Shared) {
+  return code === "03" && shared?.stopped.includes("03-01")
+    ? 84
+    : [1, 80, 2, 3, 81, 82][Number(code) - 1] || 2;
+}
+
+export type Overview = {
+  stopped: string[];
+  pending: string[];
+  unverified: string[];
+  acknowledged: string[];
+};

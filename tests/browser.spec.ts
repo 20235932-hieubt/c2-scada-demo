@@ -1,0 +1,930 @@
+import { readFileSync } from "node:fs";
+import { test, expect } from "@playwright/test";
+import { landing, visible } from "../src/workflow";
+import type { Page } from "@playwright/test";
+async function sign(page: Page, user: string) {
+  if (page.url().startsWith("http")) {
+    await page.evaluate(() =>
+      addEventListener("pagehide", () => sessionStorage.removeItem("c2.user"), {
+        once: true,
+      }),
+    );
+  }
+  await page.goto("about:blank");
+  const res = await page.request.post("/api/login", {
+    headers: { "X-C2": "1" },
+    data: { user, password: "demo" },
+  });
+  expect(res.status()).toBe(200);
+}
+async function action(page: Page, action: string, recipient?: string) {
+  return (
+    await page.request.post("/api/action", {
+      headers: { "X-C2": "1" },
+      data: {
+        action,
+        recipient: action === "request" ? "thanh" : recipient,
+        fields:
+          action === "request"
+            ? { reason: "Kiểm tra tại trạm", station: "03", pump: "01" }
+            : undefined,
+      },
+    })
+  ).status();
+}
+for (const [id, steps] of Object.entries({
+  1: ["Cảnh báo", "Nhật ký"],
+  6: ["Tiếp nhận"],
+
+  17: ["Tiếp nhận và phân công", "Xác nhận hoàn thành"],
+})) {
+  test("flow " + id, async ({ page }) => {
+    await sign(page, id === "17" ? "thanh" : "cuong");
+    await page.goto("/#/" + id);
+    for (const step of steps) {
+      const before = page.url();
+      if (step === "Xác nhận hoàn thành")
+        await page
+          .locator("textarea")
+          .fill("Đã nhận và kiểm tra báo cáo tại trạm.");
+      await page
+        .getByRole("button", { name: step, exact: true })
+        .last()
+        .click();
+      if (step === "Xác nhận hoàn thành") {
+        await page.locator('input[name="source"]').fill("BB01");
+        await page.getByRole("checkbox").check();
+        await page.getByText("Xác minh và đóng phiếu", { exact: true }).click();
+      }
+      if (step !== "Chọn người tiếp nhận")
+        await expect.poll(() => page.url(), { timeout: 3000 }).not.toBe(before);
+    }
+  });
+}
+test("login", async ({ page }) => {
+  await page.goto("/#/25");
+  await page.getByLabel("Tài khoản").fill("cuong");
+  await page.getByLabel("Mật khẩu").fill("demo");
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(page).toHaveURL(/\/1$/);
+});
+test("CSV", async ({ page }) => {
+  await sign(page, "dung");
+  await page.goto("/#/26");
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Xuất CSV" }).click();
+  expect((await file).suggestedFilename()).toBe("C2.csv");
+});
+test("all screens", async ({ page }) => {
+  test.setTimeout(200000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.location().url + " " + m.text());
+  });
+  for (let id = 1; id <= 86; id++) {
+    if (id === 25) {
+      await page.evaluate(() => sessionStorage.removeItem("c2.user"));
+      await page.goto("about:blank");
+    }
+    if (id === 25)
+      await page.request.post("/api/logout", { headers: { "X-C2": "1" } });
+    else
+      await sign(
+        page,
+        [14, 19, 31].includes(id)
+          ? "thanh"
+          : [26, 59, 60].includes(id)
+            ? "dung"
+            : [30, 61].includes(id)
+              ? "bao"
+              : "cuong",
+      );
+    const session = await (await page.request.get("/api/session")).json();
+    const expected =
+      session && !visible(session.role, session.inbox, id)
+        ? landing(session.role, session.inbox)
+        : id;
+    const model = JSON.parse(
+      readFileSync("src/design/" + expected + ".json", "utf8"),
+    );
+    await page.goto("/#/" + id);
+    await expect(page.locator("main")).toHaveAttribute(
+      "data-screen",
+      model.name,
+    );
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all(Array.from(document.images, (i) => i.decode()));
+    });
+    expect(
+      await page
+        .locator("img")
+        .evaluateAll((images) =>
+          images.every((i) => i.clientWidth > 0 && i.clientHeight > 0),
+        ),
+    ).toBeTruthy();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("station selection", async ({ page }) => {
+  await sign(page, "cuong");
+  await page.goto("/#/1");
+  await page.locator('[data-layer^="→s2 | C2"]').click();
+  await expect(
+    page.locator("section").last().getByText("Trạm 02", { exact: true }),
+  ).toBeVisible();
+});
+test("select person and filter", async ({ page }) => {
+  await sign(page, "thanh");
+  const res = await page.request.post("/api/action", {
+    headers: { "X-C2": "1" },
+    data: {
+      action: "quality",
+      fields: {
+        category: "Cảnh báo tạm gác",
+        station: "05",
+        note: "Kiểm thử lọc theo người thực hiện",
+      },
+    },
+  });
+  expect(res.status()).toBe(200);
+  await page.goto("/#/16");
+  await page.locator('[data-layer="Người thực hiện"]').click();
+  await page.locator('[data-layer="Chọn / Vân"]').click();
+  await expect(page.locator('[data-layer^="Sự kiện "]')).toHaveCount(0);
+  await page.locator('[data-layer="Người thực hiện"]').click();
+  await page.locator('[data-layer="Chọn / Thành"]').click();
+  await expect(
+    page.locator('[data-layer^="Sự kiện EV-"]').first(),
+  ).toContainText("Thành");
+  await expect(page.locator('[data-layer="Bản ghi 1"]')).toHaveCount(0);
+});
+test("approval rejection requires a comment", async ({ page }) => {
+  await sign(page, "cuong");
+  expect(await action(page, "request")).toBe(200);
+  await sign(page, "thanh");
+  await page.goto("/#/14");
+  const reject = page.locator('[data-layer^="→33"]');
+  await reject.click();
+  await expect(page.getByRole("status")).toBeVisible();
+  await page.locator("textarea").fill("Cần kiểm tra lại");
+  await reject.click();
+  await expect(page).toHaveURL(/16$/);
+  await expect(
+    page.getByRole("button", { name: /Thành.*Trưởng ca/ }),
+  ).toBeVisible();
+  await sign(page, "cuong");
+  await page.goto("/#/54");
+  await expect(page.getByText("Cần kiểm tra lại")).toBeVisible();
+});
+test("narrow viewport keeps monitors accessible", async ({ page }) => {
+  for (const width of [390, 768, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await sign(page, "cuong");
+    await page.goto("/#/1");
+    await expect(page.locator("section")).toHaveCount(2);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
+});
+
+test("login required, recovery, refresh and logout", async ({ page }) => {
+  await page.goto("/#/26");
+  await expect(page).toHaveURL(/25$/);
+  await page
+    .getByRole("button", { name: "Xem cảnh báo Trạm 05" })
+    .first()
+    .click();
+  await expect(page.getByRole("dialog")).toContainText("Cảm biến mức");
+  await page.getByRole("button", { name: "Đóng", exact: true }).click();
+  await expect(page).toHaveURL(/25$/);
+  await page.getByLabel("Tài khoản").fill("dung");
+  await page.getByLabel("Mật khẩu").fill("incorrect");
+  await page.getByLabel("Mật khẩu").press("Enter");
+  await expect(page.getByRole("status")).toContainText("không đúng");
+  await page.getByLabel("Mật khẩu").fill("demo");
+  await page.getByLabel("Mật khẩu").press("Enter");
+  await expect(page).toHaveURL(/26$/);
+  await page.reload();
+  await page.getByRole("button", { name: /Dung.*Quản lý/ }).click();
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(page).toHaveURL(/25$/);
+  expect(await action(page, "report")).toBe(401);
+  await page.goto("/#/14");
+  await expect(page).toHaveURL(/25$/);
+});
+test("nine accounts and five roles", async ({ page }) => {
+  for (const [user, id] of Object.entries({
+    cuong: 1,
+    an: 1,
+    van: 1,
+    thanh: 20,
+    ha: 20,
+    bao: 9,
+    minh: 77,
+    lan: 1,
+    dung: 26,
+  })) {
+    await sign(page, user);
+    await page.goto("/");
+    await expect(page).toHaveURL(new RegExp("/" + id + "$"));
+  }
+  await sign(page, "minh");
+  await page.goto("/#/26");
+  await expect(page).toHaveURL(/77$/);
+  expect(await action(page, "finish")).toBe(403);
+});
+test("separate operator and lead sessions", async ({ page, browser }) => {
+  const lead = await browser.newPage(),
+    other = await browser.newPage();
+  try {
+    await sign(page, "cuong");
+    await sign(lead, "thanh");
+    await sign(other, "an");
+    await page.goto("/#/13");
+    await page.locator("textarea").fill("Cần kiểm tra tại trạm");
+    await page
+      .getByRole("button", { name: "Gửi yêu cầu", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toContainText("Đã gửi");
+    expect(await action(page, "approve")).toBe(403);
+    await lead.goto("/#/14");
+    await lead.getByRole("button", { name: "Phê duyệt", exact: true }).click();
+    await expect(lead).toHaveURL(/16$/);
+    await expect(
+      lead.getByRole("button", { name: /Thành.*Trưởng ca/ }),
+    ).toBeVisible();
+    expect(await action(other, "confirm")).toBe(409);
+    await expect(page).toHaveURL(/\/15$/);
+    await page.reload();
+    await page.getByRole("button", { name: "Xác nhận dừng Bơm 01" }).click();
+    await expect(page).toHaveURL(/51$/);
+    await page
+      .getByRole("button", { name: "Xem nhật ký", exact: true })
+      .click();
+    await expect(page).toHaveURL(/16$/);
+    await expect(page.locator('[data-layer^="Sự kiện REQ-"]')).toHaveCount(2);
+    await expect(page.locator('[data-layer^="Sự kiện PLC-"]')).toHaveCount(2);
+    await expect(page.locator('[data-layer="Bản ghi 1"]')).toHaveCount(0);
+    await page.goto("/#/51");
+    await page
+      .getByRole("button", { name: "Mở trạm", exact: true })
+      .last()
+      .click();
+    await expect(page).toHaveURL(/84$/);
+    await expect(
+      lead
+        .locator('[data-layer^="→s3 | C2"]')
+        .getByText("Dừng", { exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Bật", exact: true }).last().click();
+    await expect(page).toHaveURL(/85$/);
+    await page.getByRole("button", { name: "Bật Bơm 01", exact: true }).click();
+    await expect(page).toHaveURL(/86$/);
+    await page
+      .getByRole("button", { name: "Mở trạm", exact: true })
+      .last()
+      .click();
+    await expect(page).toHaveURL(/\/2$/);
+    await expect(
+      page
+        .locator('[data-layer^="→s3 | C2"]')
+        .getByText("Chạy", { exact: true }),
+    ).toHaveCount(2);
+  } finally {
+    await lead.close();
+    await other.close();
+  }
+});
+test("handover only to designated recipient", async ({ page }) => {
+  await sign(page, "cuong");
+  await page.goto("/#/21");
+  for (const name of ["Chọn người tiếp nhận", "An", "Gửi bàn giao"])
+    await page.getByRole("button", { name, exact: true }).last().click();
+  await expect(page.getByRole("status")).toContainText("Đã gửi");
+  await sign(page, "van");
+  expect(await action(page, "receive")).toBe(409);
+  await sign(page, "an");
+  await page.goto("/#/23");
+  await page.getByRole("button", { name: "Xác nhận nhận ca" }).click();
+  await expect(page).toHaveURL(/24$/);
+  await page
+    .getByRole("button", { name: "Lịch sử bàn giao", exact: true })
+    .last()
+    .click();
+  await page
+    .locator('[data-layer="SH-109"]')
+    .getByRole("button", { name: "Xem chi tiết" })
+    .click();
+  await expect(page.getByText(/Phiếu bàn giao.*SH-109/)).toBeVisible();
+  await expect(page.locator('[data-layer="Phiếu đã lưu"]')).toContainText(
+    "Cường",
+  );
+  await expect(page.locator('[data-layer="Phiếu đã lưu"]')).toContainText("An");
+});
+test("review role separation", async ({ page }) => {
+  for (const [user, id, name] of [
+    ["cuong", "29", "Gửi rà soát"],
+    ["bao", "30", "Chuyển trưởng ca"],
+    ["thanh", "31", "Gửi kết quả"],
+  ]) {
+    await sign(page, user);
+    await page.goto("/#/" + id);
+    await page
+      .locator("textarea")
+      .first()
+      .fill(
+        user === "cuong"
+          ? "Tín hiệu thay đổi bất thường"
+          : user === "bao"
+            ? "Có khoảng thiếu dữ liệu"
+            : "Tiếp tục theo dõi",
+      );
+    if (user === "bao")
+      await page.locator("textarea").last().fill("Chưa đủ bằng chứng");
+    await page.getByRole("button", { name, exact: true }).click();
+    if (user === "thanh") {
+      await page.locator('select[name="decision"]').selectOption("accepted");
+      await page.getByText("Gửi phản hồi", { exact: true }).click();
+    }
+    if (user === "cuong")
+      await expect(page.getByRole("status")).toContainText("Đã");
+    else await expect(page).toHaveURL(user === "bao" ? /9$/ : /16$/);
+  }
+});
+
+test("unauthorized workflow views never render", async ({ page }) => {
+  await sign(page, "van");
+  for (const id of [14, 15, 17, 19, 23, 24, 26, 30, 31, 32, 54, 74, 75]) {
+    await page.goto("/#/" + id);
+    await expect(page).toHaveURL(/\/1$/);
+    await expect(
+      page.getByRole("button", { name: /Vân.*Vận hành/ }),
+    ).toBeVisible();
+  }
+  await sign(page, "cuong");
+  await page.goto("/#/32");
+  await expect(
+    page.getByText("Kết quả rà soát", { exact: true }),
+  ).toBeVisible();
+});
+test("operator creates and tracks while only the assignee updates", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "cuong");
+  await page.goto("/#/78");
+  await page.locator("textarea").fill("Áp suất cần kiểm tra");
+  await page.getByRole("button", { name: "Gửi sự cố", exact: true }).click();
+  await expect(page).toHaveURL(/76$/);
+  await expect(page.getByText("Theo dõi sự cố", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Tiếp nhận và phân công" }),
+  ).toHaveCount(0);
+  const lead = await browser.newPage();
+  try {
+    await sign(lead, "thanh");
+    await lead.goto("/#/17");
+    await expect(lead.getByText("Áp suất cần kiểm tra")).toBeVisible();
+    await lead.locator('[data-layer^="Chọn Lan"]').click();
+    await expect(lead).toHaveURL(/74$/);
+    await lead.getByRole("button", { name: "Tiếp nhận và phân công" }).click();
+    await expect(lead).toHaveURL(/19$/);
+    const minh = await browser.newPage(),
+      lan = await browser.newPage();
+    try {
+      await sign(minh, "minh");
+      expect(await action(minh, "update")).toBe(409);
+      await sign(lan, "lan");
+      await lan.goto("/#/19");
+      await expect(
+        lan.getByRole("button", { name: "Xác nhận hoàn thành" }),
+      ).toHaveCount(0);
+      await lan.locator("textarea").fill("Đã kiểm tra");
+      await lan.getByRole("button", { name: "Lưu cập nhật" }).click();
+      await expect(lan).toHaveURL(/75$/);
+    } finally {
+      await minh.close();
+      await lan.close();
+    }
+    await expect(lead).toHaveURL(/75$/);
+    await lead.getByRole("button", { name: "Xác nhận hoàn thành" }).click();
+    await lead.locator('input[name="source"]').fill("BB01");
+    await lead.getByRole("checkbox").check();
+    await lead.getByText("Xác minh và đóng phiếu", { exact: true }).click();
+    await expect(lead).toHaveURL(/20$/);
+    await expect(page).toHaveURL(/77$/);
+    await expect(page.getByText("Đã kiểm tra", { exact: true })).toBeVisible();
+  } finally {
+    await lead.close();
+  }
+});
+
+test("login in another tab never substitutes identity", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Tài khoản").fill("cuong");
+  await page.getByLabel("Mật khẩu").fill("demo");
+  await page.getByLabel("Mật khẩu").press("Enter");
+  await expect(page).toHaveURL(/1$/);
+  const second = await context.newPage();
+  await second.goto("/");
+  await second.getByRole("button", { name: /Cường.*Vận hành/ }).click();
+  await second.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(page).toHaveURL(/25$/);
+  await second.getByLabel("Tài khoản").fill("dung");
+  await second.getByLabel("Mật khẩu").fill("demo");
+  await second.getByLabel("Mật khẩu").press("Enter");
+  await expect(second).toHaveURL(/26$/);
+  await page.bringToFront();
+  await page.reload();
+  await expect(page).toHaveURL(/25$/);
+  await expect(page.getByLabel("Tài khoản")).toBeVisible();
+});
+
+test("paired windows keep navigation, identity and alarm state in sync", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  const errors: string[] = [];
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/#/dual");
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Mở hai màn hình" }).click();
+  const monitor = await opened;
+  await monitor.setViewportSize({ width: 1920, height: 1080 });
+  for (const p of [page, monitor])
+    p.on("pageerror", (e) => errors.push(e.message));
+  const panel = page.locator("main"),
+    board = monitor.locator("main");
+  await expect(page).toHaveURL(/workspace$/);
+  await expect(monitor).toHaveURL(/monitor$/);
+  await expect(board).toHaveAttribute("data-screen", /^25/);
+  await expect(monitor.locator("input")).toHaveCount(0);
+  await page.getByLabel("Tài khoản").fill("cuong");
+  await page.getByLabel("Mật khẩu").fill("demo");
+  await page.getByLabel("Mật khẩu").press("Enter");
+  for (const p of [page, monitor]) {
+    await expect(p.locator("main")).toHaveAttribute("data-screen", /^01/);
+    await expect(p.locator("section")).toHaveCount(1);
+    expect(await p.locator("section").boundingBox()).toMatchObject({
+      width: 1920,
+      height: 1080,
+    });
+  }
+  await monitor.locator('[data-layer^="→s2 | C2"]').click();
+  await expect(page.getByText("Trạm 02", { exact: true })).toBeVisible();
+  await monitor.locator('[data-layer^="→s3 | C2"]').click();
+  await expect(panel).toHaveAttribute("data-screen", /^02/);
+  await monitor.locator('[data-layer^="→a3 | C2"]').click();
+  const alarms = await (await page.request.get("/api/overview")).json();
+  if (!alarms.acknowledged.includes("03")) {
+    await expect(panel).toHaveAttribute("data-screen", /^06/);
+    await page
+      .getByRole("button", { name: "Tiếp nhận", exact: true })
+      .last()
+      .click();
+  }
+  await expect(panel).toHaveAttribute("data-screen", /^07/);
+  await expect(
+    page.getByRole("button", { name: "Tiếp nhận", exact: true }),
+  ).toHaveCount(0);
+  expect(await action(page, "ack")).toBe(409);
+  await expect(board).toHaveAttribute("data-screen", /^07/);
+  await expect(
+    monitor.getByText("2 chưa nhận", { exact: true }).first(),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Dùng nền tối" }).click();
+  await expect(board).toHaveAttribute("data-screen", /^27/);
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(board).toHaveAttribute("data-screen", /^28/);
+  await monitor.reload();
+  await expect(board).toHaveAttribute("data-screen", /^28/);
+  await page.getByRole("button", { name: "Tiếng Việt" }).click();
+  await page
+    .getByRole("button", { name: "Nhật ký", exact: true })
+    .last()
+    .click();
+  await page.locator('[data-layer="Người thực hiện"]').click();
+  await expect(panel).toHaveAttribute("data-screen", /^Mở/);
+  await expect(monitor.locator('[data-layer^="→s3 | C2"]')).toBeVisible();
+  await monitor.locator('[data-layer^="→s4 | C2"]').click();
+  await expect(panel).toHaveAttribute("data-screen", /^03/);
+  await page.getByRole("button", { name: /Cường.*Vận hành/ }).click();
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(board).toHaveAttribute("data-screen", /^25/);
+  await expect(panel).toHaveAttribute("data-screen", /^25/);
+  await page.getByLabel("Tài khoản").fill("dung");
+  await page.getByLabel("Mật khẩu").fill("demo");
+  await page.getByLabel("Mật khẩu").press("Enter");
+  await expect(board).toHaveAttribute("data-screen", /^26/);
+  await expect(
+    page.getByRole("button", { name: /Dung.*Quản lý/ }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("acknowledgement at station 05 is shared and survives reload", async ({
+  page,
+  browser,
+}) => {
+  const watcher = await browser.newPage();
+  try {
+    await sign(page, "cuong");
+    await sign(watcher, "ha");
+    await watcher.goto("/#/5");
+    await page.goto("/#/1");
+    await page.locator('[data-layer^="→a5 | C2"]').click();
+    await expect(page).toHaveURL(/83$/);
+    await page.getByRole("button", { name: "Tiếp nhận", exact: true }).click();
+    await expect(
+      watcher.locator('[data-layer^="→a5 | C2"]').first(),
+    ).toContainText("Đã nhận");
+    await page.reload();
+    await expect(
+      page.locator('[data-layer^="→a5 | C2"]').first(),
+    ).toContainText("Đã nhận");
+  } finally {
+    await watcher.close();
+  }
+});
+test("in-place signal and time range selection", async ({ page }) => {
+  await sign(page, "bao");
+  await page.goto("/#/9");
+  await page.locator('[data-layer^="→choose"]').click();
+  await page
+    .getByRole("button", { name: "Trạm 05", exact: true })
+    .last()
+    .click();
+  await page.locator('[data-layer^="→signal"]').click();
+  await page
+    .getByRole("button", { name: "Mực nước", exact: true })
+    .last()
+    .click();
+  await page.getByRole("button", { name: "2 giờ", exact: true }).last().click();
+  await expect(
+    page.getByRole("img", { name: "Mực nước · 2 giờ" }),
+  ).toBeVisible();
+  await expect(page.getByText(/Mực nước.*2,8 m/).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/9$/);
+});
+test("conclusion is available in another manager session and exported", async ({
+  page,
+}) => {
+  await sign(page, "dung");
+  await page.goto("/#/26");
+  await page
+    .getByLabel("Kết luận", { exact: true })
+    .fill("Đối chiếu cảm biến mức");
+  await page.getByRole("button", { name: "Lưu kết luận" }).click();
+  await expect(page.getByRole("status")).toContainText("Đã lưu");
+  await page.evaluate(() => localStorage.removeItem("c2.dung"));
+  await page.reload();
+  await expect(page.getByLabel("Kết luận", { exact: true })).toHaveValue(
+    "Đối chiếu cảm biến mức",
+  );
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Xuất CSV" }).click();
+  expect(readFileSync(await (await file).path(), "utf8")).toContain(
+    "Đối chiếu cảm biến mức",
+  );
+});
+
+test("switch between filtered incidents without changing the selected case of another user", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "thanh");
+  const inbox = await (await page.request.get("/api/session")).json();
+  const other = await browser.newPage();
+  try {
+    await sign(other, "ha");
+    await page.goto("/#/" + landing("lead", inbox.inbox));
+    await page.locator('[data-layer="Lọc / Trạng thái"]').click();
+    await page
+      .getByRole("button", { name: "Tất cả", exact: true })
+      .last()
+      .click();
+    await page.locator('[data-layer="ticket:INC-102"]').click();
+    await expect(page.locator('[data-layer="Chi tiết hồ sơ"]')).toContainText(
+      "INC-102",
+    );
+    expect(
+      (await (await other.request.get("/api/session")).json()).inbox.shared
+        .active,
+    ).toBe(inbox.inbox.shared.active);
+    await page.reload();
+    await expect(page.locator('[data-layer="Chi tiết hồ sơ"]')).toContainText(
+      "INC-102",
+    );
+  } finally {
+    await other.close();
+  }
+});
+test("a second pump request retains station and pump through rejection", async ({
+  page,
+  browser,
+}) => {
+  const lead = await browser.newPage();
+  try {
+    await sign(page, "van");
+    await sign(lead, "ha");
+    await page.goto("/#/80");
+    await page
+      .getByRole("button", { name: "Dừng", exact: true })
+      .last()
+      .click();
+    await expect(page.getByText(/Trạm 02.*Bơm 02/).first()).toBeVisible();
+    await page.locator('[data-layer="Trưởng ca tiếp nhận"]').click();
+    await page.locator('[data-layer^="Chọn / Hà"]').click();
+    await page.locator("textarea").fill("Cần kiểm tra tại trạm");
+    await page
+      .getByRole("button", { name: "Gửi yêu cầu", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toContainText("Đã gửi");
+    await lead.goto("/#/14");
+    await expect(lead.getByText(/Trạm 02.*Bơm 02/).first()).toBeVisible();
+    await lead.locator("textarea").fill("Kiểm tra tại trạm 02");
+    await lead.locator('[data-layer^="→33"]').click();
+    await expect(page.getByText("Kiểm tra tại trạm 02")).toBeVisible();
+    await page.getByRole("button", { name: "Tạo yêu cầu mới" }).click();
+    await expect(page).toHaveURL(/13$/);
+  } finally {
+    await lead.close();
+  }
+});
+
+test("independent window widths fit the complete panels and chart after resize", async ({
+  page,
+}) => {
+  await sign(page, "cuong");
+  for (const display of ["workspace", "monitor"]) {
+    await page.goto("/#/" + display);
+    await page.locator("main>section").waitFor();
+    for (const [width, height] of [
+      [2560, 1440],
+      [1536, 864],
+      [1366, 768],
+      [1920, 1080],
+      [1280, 720],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const dims = await page.locator("main>section").evaluate((el) => {
+        const bounds = el
+          .querySelector("[data-layer]")!
+          .getBoundingClientRect();
+        return [
+          document.documentElement.clientWidth,
+          el.clientWidth,
+          el.scrollWidth,
+          bounds.right,
+        ];
+      });
+      expect(dims[1]).toBe(dims[0]);
+      expect(dims[2]).toBe(dims[0]);
+      expect(Math.abs(dims[3] - dims[0])).toBeLessThan(1);
+    }
+    if (display === "workspace") {
+      const chart = page.locator("svg[role=img]").first();
+      await chart.hover();
+      await expect(chart.locator("path[stroke-dasharray]")).toHaveAttribute(
+        "d",
+        /^M4[0-9]{2}.* 56v266/,
+      );
+    }
+  }
+});
+test("slow navigation keeps the current screen and its paired monitor mounted", async ({
+  page,
+}) => {
+  await sign(page, "cuong");
+  let release!: () => void;
+  const waiting = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route("**/design/16.json*", async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  await page.goto("/#/1");
+  const start = page.locator("main");
+  await start.waitFor();
+  await page
+    .getByRole("button", { name: "Nhật ký", exact: true })
+    .last()
+    .click();
+  try {
+    await expect(page).toHaveURL(/\/16$/);
+    await expect(start).toHaveAttribute("aria-busy", "true");
+    await expect(start).toHaveAttribute("data-screen", /^01/);
+    await expect(page.locator("main>section")).toHaveCount(2);
+    await expect(page.getByText("Đang tải…")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(start).toHaveAttribute("data-screen", /^16/);
+  const monitor = page.locator('[data-pane="monitor"]');
+  const original = await monitor.boundingBox();
+  const dates = page.getByText(/\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}/);
+  const initialDates = await dates.innerText();
+  await page.locator('[data-layer="Người thực hiện"]').click();
+  await expect(page.locator('[data-layer="Chọn / Vân"]')).toBeVisible();
+  expect(await monitor.boundingBox()).toEqual(original);
+  await expect(dates).toHaveText(initialDates);
+  expect((await page.locator('[data-pane="workspace"]').boundingBox())?.x).toBe(
+    1920,
+  );
+  await page.keyboard.press("Escape");
+  await expect(start).toHaveAttribute("data-screen", /^16/);
+});
+test("rapid navigation respects reduced motion and the last selected page", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await sign(page, "cuong");
+  await page.goto("/#/1");
+  await page.locator('main[data-screen^="01"]').waitFor();
+  await page.evaluate(() => {
+    location.hash = "/2";
+    location.hash = "/16";
+    location.hash = "/9";
+  });
+  await expect(page.locator("main")).toHaveAttribute("data-screen", /^09/);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});
+
+test("station 05 review preserves evidence and replies to the reporting operator", async ({
+  page,
+  browser,
+}) => {
+  const engineer = await browser.newPage(),
+    supervisor = await browser.newPage();
+  try {
+    await sign(page, "van");
+    await page.goto("/#/83");
+    await page
+      .getByRole("button", { name: "Gắn cờ nghi nhiễu", exact: true })
+      .click();
+    await expect(page).toHaveURL(/79$/);
+    await page.locator("textarea").fill("Mực nước thay đổi bất thường");
+    await page
+      .getByRole("button", { name: "Gửi rà soát", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toContainText("Đã gửi");
+    await sign(engineer, "bao");
+    await engineer.goto("/#/30");
+    await engineer
+      .getByRole("button", { name: "Xem lý do nghi nhiễu" })
+      .click();
+    await expect(
+      engineer.getByText("Mực nước thay đổi bất thường"),
+    ).toBeVisible();
+    await engineer
+      .getByRole("button", { name: "Đóng", exact: true })
+      .last()
+      .click();
+    await engineer.locator("textarea").first().fill("Thiếu mẫu tại Trạm 05");
+    await engineer.locator("textarea").last().fill("Cần kiểm tra cảm biến");
+    await engineer.getByRole("button", { name: "Đề xuất sửa chữa" }).click();
+    await expect(engineer).toHaveURL(/9$/);
+    await sign(supervisor, "thanh");
+    await supervisor.goto("/#/31");
+    await expect(supervisor.getByText("Thiếu mẫu tại Trạm 05")).toBeVisible();
+    await expect(
+      supervisor.getByText(/Đề xuất sửa chữa. Cần kiểm tra cảm biến/),
+    ).toBeVisible();
+    await supervisor.locator("textarea").fill("Đã chuyển kiểm tra Trạm 05");
+    await supervisor
+      .getByRole("button", { name: "Phản hồi và lập sự cố" })
+      .click();
+    await expect(supervisor).toHaveURL(/17$/);
+    await expect(page).toHaveURL(/32$/);
+    await expect(page.getByText("Đã chuyển kiểm tra Trạm 05")).toBeVisible();
+    await page.getByRole("button", { name: /Xem sự cố INC-/ }).click();
+    await expect(page).toHaveURL(/76$/);
+    await expect(
+      page.getByRole("button", { name: "Mô tả sự cố" }),
+    ).toContainText("Thiếu mẫu tại Trạm 05");
+  } finally {
+    await engineer.close();
+    await supervisor.close();
+  }
+});
+
+const clickButton = async (p: Page, name: string) =>
+  p.getByRole("button", { name, exact: true }).last().click();
+async function menuAction(p: Page, label: string) {
+  await p
+    .getByRole("button", { name: /^(Thành|Hà).*Trưởng ca/ })
+    .first()
+    .click();
+  await clickButton(p, label);
+  await expect(p.getByRole("dialog", { name: label })).toBeVisible();
+}
+test("additional report evidence and comparison appear in the same CSV", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "thanh");
+  await page.goto("/#/5");
+  await menuAction(page, "Ghi nhận ngoại lệ");
+  await page
+    .getByRole("combobox", { name: "Trạm", exact: true })
+    .selectOption("05");
+  await page
+    .getByRole("combobox", { name: "Loại ngoại lệ" })
+    .selectOption("Lỗi thao tác");
+  await page.getByLabel("Bằng chứng hoặc mã biên bản").fill("BB-502");
+  await clickButton(page, "Lưu ngoại lệ");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const manager = await browser.newPage();
+  try {
+    await sign(manager, "dung");
+    await manager.goto("/#/26");
+    await clickButton(manager, "Số liệu hệ thống cũ");
+    await manager.getByLabel("Nguồn số liệu").fill("Đối chiếu ca A");
+    for (const [i, num] of ["88,4", "12", "2", "1", "3", "0"].entries())
+      await manager.locator('input[name="v' + i + '"]').fill(num);
+    await clickButton(manager, "Lưu số đối chiếu");
+    await expect(manager.getByRole("dialog")).toHaveCount(0);
+    await expect(
+      manager.getByText(/Nguồn đối chiếu · Đối chiếu ca A/),
+    ).toBeVisible();
+    const file = manager.waitForEvent("download");
+    await clickButton(manager, "Xuất CSV");
+    const csv = readFileSync(await (await file).path(), "utf8");
+    expect(csv).toContain("Đối chiếu ca A");
+    expect(csv).toContain('"Lỗi thao tác","3","1","-2"');
+  } finally {
+    await manager.close();
+  }
+});
+test("additional handover can be withdrawn only while awaiting receipt", async ({
+  page,
+}) => {
+  await sign(page, "cuong");
+  await page.goto("/#/21");
+  await clickButton(page, "Chọn người tiếp nhận");
+  await clickButton(page, "Vân");
+  await clickButton(page, "Gửi bàn giao");
+  await clickButton(page, "Thu hồi phiếu");
+  await clickButton(page, "Xác nhận thu hồi");
+  await expect(page).toHaveURL(/21$/);
+  for (const id of [5, 8]) {
+    await page.goto("/#/" + id);
+    await expect(page.getByText(/việc mở · 3 cảnh báo/)).toBeVisible();
+    await expect(page.getByText("Chưa có việc cần bàn giao.")).toHaveCount(0);
+  }
+});
+test("additional supervisor accepts the shift and assigns a job without changing accounts", async ({
+  page,
+  browser,
+}) => {
+  await sign(page, "thanh");
+  await page.goto("/#/5");
+  await menuAction(page, "Trưởng ca trực");
+  await clickButton(page, "Giao trực cho Hà");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const ha = await browser.newPage(),
+    van = await browser.newPage();
+  try {
+    await sign(ha, "ha");
+    await ha.goto("/#/5");
+    await menuAction(ha, "Trưởng ca trực");
+    await clickButton(ha, "Xác nhận nhận trực");
+    await expect(ha.getByRole("dialog")).toHaveCount(0);
+    await sign(van, "van");
+    await van.goto("/#/78");
+    await expect(van.getByText(/Hà.*Trưởng ca/)).toBeVisible();
+    await van.locator("textarea").fill("Kiểm tra sau bàn giao");
+    await clickButton(van, "Gửi sự cố");
+    await expect(van).toHaveURL(/76$/);
+    const id = (await (await van.request.get("/api/session")).json()).inbox
+      .shared.active;
+    await menuAction(ha, "Công việc của tôi");
+    await ha
+      .getByRole("dialog")
+      .getByRole("button", { name: new RegExp(id) })
+      .click();
+    await expect(ha).toHaveURL(/17$/);
+    await clickButton(ha, "Tiếp nhận và phân công");
+    await expect(ha).toHaveURL(/19$/);
+    await menuAction(ha, "Đổi người xử lý");
+    await ha.getByLabel("Người xử lý mới").selectOption("lan");
+    await ha.getByLabel("Lý do thay đổi").fill("Đổi ca");
+    await clickButton(ha, "Xác nhận đổi người");
+    await expect(ha.getByRole("dialog")).toHaveCount(0);
+    await expect(van.getByText(/Lan.*Bảo trì/).first()).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Thành.*Trưởng ca/ }),
+    ).toBeVisible();
+  } finally {
+    await ha.close();
+    await van.close();
+  }
+});

@@ -1,0 +1,17 @@
+node_modules
+dist
+.env
+test-results
+playwright-report
+
+references
+visual-results
+
+.c2/
+.env.*
+!.env.example
+*.log
+.vercel/
+
+.vercel
+.env*

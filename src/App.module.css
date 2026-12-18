@@ -1,0 +1,234 @@
+@import "tailwindcss";
+@import "./tokens.css";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+:global(body) {
+  margin: 0;
+  font-family: "Be Vietnam Pro", sans-serif;
+}
+:global(body) {
+  background: #f2f3f4;
+}
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+@media (min-width: 2200px) and (min-aspect-ratio: 5/2), (min-width: 3600px) {
+  .stage[data-paired="true"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.monitor {
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+}
+.surface {
+  width: 100%;
+  container-type: inline-size;
+}
+.stage[data-display="monitor"] {
+  min-height: 100dvh;
+  background: #d6d8da;
+}
+:global(:root) {
+  view-transition-name: none;
+}
+.monitor[data-pane="workspace"] [data-layer="02 / Thao tác"] {
+  view-transition-name: workspace;
+}
+:global(::view-transition-group(workspace)),
+:global(::view-transition-old(workspace)),
+:global(::view-transition-new(workspace)) {
+  animation-duration: 155ms;
+  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+:global(::view-transition) {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .popup,
+  .detail article,
+  .notice {
+    animation: appear 110ms ease-out;
+  }
+  .popup button {
+    transition: background-color 120ms ease-out;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.cell {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  isolation: isolate;
+}
+.copy {
+  display: flex;
+  flex-direction: column;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  min-width: 0;
+  min-height: 0;
+}
+.cell,
+.copy {
+  pointer-events: none;
+}
+.action,
+.input {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.action:focus-visible,
+.input:focus {
+  outline: 2px solid #245d83;
+  outline-offset: -2px;
+}
+.input {
+  cursor: text;
+  resize: none;
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+.notice {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  background: #242729;
+  color: white;
+  padding: 12px 20px;
+  z-index: 10;
+}
+.popup {
+  position: fixed;
+  z-index: 12;
+  max-height: 70vh;
+  overflow: auto;
+  background: #f2f3f4;
+  color: #242729;
+  border: 1px solid #a8adb1;
+  border-radius: 5px;
+  box-shadow: 0 5px 14px #0a1c2929;
+}
+.popup button {
+  display: block;
+  width: 100%;
+  padding: 12px 20px;
+  text-align: left;
+  cursor: pointer;
+}
+.popup button:hover {
+  background: #dce9f1;
+}
+.copy {
+  text-rendering: geometricPrecision;
+}
+.copy {
+  isolation: isolate;
+}
+
+.cell,
+.copy,
+:global(img) {
+  transform-origin: top left;
+}
+:global(img) {
+  isolation: isolate;
+}
+.input::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+
+.launch {
+  min-height: 100dvh;
+  background: #d6d8da;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #242729;
+}
+.launch section {
+  max-width: 570px;
+  padding: 32px;
+  background: #f2f3f4;
+  border: 1px solid #a8adb1;
+  border-radius: 5px;
+  display: grid;
+  gap: 22px;
+  line-height: 1.6;
+}
+.launch h1 {
+  font-size: 24px;
+  font-weight: 600;
+}
+.launch button {
+  cursor: pointer;
+  background: #245d83;
+  color: white;
+  font-weight: 600;
+  border-radius: 5px;
+  padding: 12px;
+}
+.launch nav {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: #245d83;
+}
+.launch a {
+  text-decoration: underline;
+}
+
+.detail {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #18232b55;
+  z-index: 50;
+  pointer-events: auto;
+}
+.detail article {
+  max-height: 85vh;
+  overflow: auto;
+  width: min(630px, 94vw);
+  padding: 32px;
+  background: #f2f3f4;
+  border: 1px solid #a8adb1;
+  color: #242729;
+  border-radius: 6px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.detail p:first-child {
+  font-weight: 600;
+  font-size: 24px;
+  margin-bottom: 14px;
+}
+.detail button {
+  padding: 10px 30px;
+  margin-top: 22px;
+  cursor: pointer;
+  background: #245d83;
+  color: white;
+  border-radius: 4px;
+}

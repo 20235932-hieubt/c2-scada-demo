@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: c2-scada-demo
+    runtime: node
+    region: singapore
+    plan: starter
+    disk:
+      name: c2-data
+      mountPath: /var/data
+      sizeGB: 1
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:render
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: ">=22.18.0 <23"
+      - key: C2_DEMO_PASSWORD
+        sync: false
+      - key: C2_DATA_DIR
+        value: /var/data/c2
+      - key: VITE_MOCK_PLC
+        value: confirmed
+      - key: VITE_MOCK_READBACK
+        value: running

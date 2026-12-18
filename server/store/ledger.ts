@@ -1,0 +1,954 @@
+import {
+  validScope,
+  validBaseline,
+  qualityKinds,
+  leadName,
+} from "../../src/metrics.ts";
+import { allowed } from "../../src/access.ts";
+import {
+  type Focus,
+  type Work,
+  accessible,
+  active,
+  changeJob,
+  jobActions,
+  migrate,
+  selected,
+  settle,
+  stale,
+  snapshot,
+  summarize,
+  device,
+} from "./jobs.ts";
+import {
+  mkdirSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+  renameSync,
+} from "node:fs";
+import { resolve, dirname } from "node:path";
+import { Shift } from "../shift.ts";
+import type { Profile } from "../../src/access.ts";
+import {
+  type Shared,
+  type Ticket,
+  type EventRow,
+  titles,
+  alarmNames,
+  pumpKey,
+} from "../../src/records.ts";
+type Fields = Record<string, string>;
+const empty = (): Shared => ({
+  version: 0,
+  qualitySince: Date.now(),
+  duty: { current: "thanh", revision: 0 },
+  logs: [],
+  ack: {},
+  stopped: [],
+  response: "idle",
+  received: [],
+  reports: {},
+  tickets: [],
+  started: Date.now(),
+  active: "INC-103",
+});
+const statuses = {
+  new: "Chờ tiếp nhận",
+  assigned: "Đang xử lý",
+  saved: "Đang xử lý",
+  done: "Đã xử lý",
+};
+const stationCodes = ["01", "02", "03", "04", "05", "06"];
+export class Ledger {
+  shift = new Shift();
+  data = empty();
+  private jobs: Work[] = [];
+  private workFocus = new WeakMap<Profile, Focus>();
+  private tickets(p: Profile) {
+    const list = this.data.tickets;
+    if (p.role === "maintenance")
+      return list.filter((t) => t.assignee === p.user);
+    return list;
+  }
+  private pick(p: Profile) {
+    const list = this.tickets(p),
+      chosen = list.find((t) => t.id === this.focus.get(p));
+    if (chosen) return chosen;
+    if (p.role === "maintenance" || p.role === "engineer") {
+      const own = list.filter(
+        (t) =>
+          t.assignee === p.user ||
+          (!t.assignee && t.id === "INC-102" && p.user === "bao"),
+      );
+      return own.find((t) => t.status !== statuses.done) ?? own[0] ?? list[0];
+    }
+    if (p.role === "lead")
+      return (
+        list.find(
+          (t) =>
+            t.status === statuses.new && (t.supervisor || "thanh") === p.user,
+        ) ?? list[0]
+      );
+    return list.find((t) => t.owner === p.name) ?? list[0];
+  }
+  private focus = new WeakMap<Profile, string>();
+  private selected(p: Profile) {
+    return this.pick(p);
+  }
+  private loadTicket(shift: Shift, t: Ticket) {
+    shift.incident =
+      t.status === statuses.done
+        ? "done"
+        : t.status === statuses.new
+          ? "new"
+          : t.result
+            ? "saved"
+            : "assigned";
+    shift.assignee = t.assignee ?? (t.id === "INC-102" ? "bao" : "");
+    Object.assign(shift.fields, {
+      caseOwner: t.owner,
+      caseDescription: t.description,
+      caseStation: t.station,
+      caseWorker: t.worker,
+      caseLead: t.lead,
+      caseResult: t.result,
+      caseAt: String(t.at),
+    });
+  }
+  private nextId() {
+    return (
+      "INC-" +
+      (Math.max(103, ...this.data.tickets.map((t) => Number(t.id.slice(4)))) +
+        1)
+    );
+  }
+  private path: string;
+  constructor(path: string, backup?: unknown) {
+    this.path = path;
+    if (backup || (path && existsSync(path))) {
+      const raw = backup ?? JSON.parse(readFileSync(path, "utf8"));
+      this.data = raw.data;
+      this.data.duty ??= { current: "thanh", revision: 0 };
+      this.data.qualitySince ??= Date.now();
+
+      this.shift = Object.assign(new Shift(), raw.shift);
+      this.jobs =
+        raw.jobs ??
+        migrate(
+          this.shift,
+          this.data,
+          raw.due || 0,
+          raw.outcome || "confirmed",
+        );
+      for (const j of this.jobs)
+        if (
+          j.response === "timeout" &&
+          !j.state.fields.reqVerified &&
+          !this.data.unverified?.includes(device(j))
+        )
+          (this.data.unverified ??= []).push(device(j));
+      if (this.shift.recipient && !this.shift.fields.shiftId)
+        this.shift.fields.shiftId =
+          "SH-" +
+          (109 + this.data.received.length - (this.shift.accepted ? 1 : 0));
+      for (const key of Object.keys(this.shift.fields))
+        if (/^(rev|req)/.test(key)) delete this.shift.fields[key];
+      this.shift.request = "none";
+      this.shift.review = "none";
+      this.shift.owner = "";
+      this.shift.approver = "";
+      this.shift.reporter = "";
+      this.shift.reviewer = "";
+    } else {
+      this.data.tickets.push({
+        id: "INC-103",
+        station: "03",
+        owner: "Cường",
+        description: "Áp suất Bơm 02 tăng lên 6,2 bar. Kiểm tra tại trạm.",
+        status: statuses.new,
+        worker: "",
+        result: "",
+        lead: "",
+        at: this.data.started,
+      });
+      this.data.tickets.push({
+        id: "INC-102",
+        station: "05",
+        owner: "Vân",
+        description: "Mực nước cao",
+        status: statuses.assigned,
+        worker: "Bảo",
+        result: "",
+        lead: "Thành",
+        at: this.data.started - 8 * 3600000,
+      });
+      this.persist();
+    }
+  }
+
+  snapshot() {
+    return { data: this.data, shift: this.shift, jobs: this.jobs };
+  }
+  static restore(saved?: ReturnType<Ledger["snapshot"]>) {
+    const l = new Ledger("");
+    if (saved) {
+      l.data = saved.data;
+      l.shift = Object.assign(new Shift(), saved.shift);
+      l.jobs = saved.jobs;
+    }
+    return l;
+  }
+  selection(p: Profile) {
+    return { ticket: this.focus.get(p), work: this.workFocus.get(p) };
+  }
+  restoreSelection(p: Profile, selection: ReturnType<Ledger["selection"]>) {
+    if (selection.ticket) this.focus.set(p, selection.ticket);
+    if (selection.work) this.workFocus.set(p, selection.work);
+  }
+  private persist() {
+    if (!this.path) return;
+    mkdirSync(dirname(this.path), { recursive: true });
+    writeFileSync(
+      this.path + ".tmp",
+      JSON.stringify({
+        data: this.data,
+        shift: this.shift,
+        jobs: this.jobs,
+      }),
+    );
+    renameSync(this.path + ".tmp", this.path);
+  }
+  private log(entry: EventRow) {
+    this.data.logs.unshift(entry);
+    this.data.version++;
+  }
+  private transact(run: () => string | undefined) {
+    const previous = this.data,
+      shift = this.shift,
+      jobs = this.jobs;
+    this.jobs = structuredClone(jobs);
+    this.data = structuredClone(previous);
+    this.shift = Object.assign(new Shift(), structuredClone(shift));
+    let committed = false;
+    try {
+      const reason = run();
+      if (reason) return reason;
+      this.persist();
+      committed = true;
+    } finally {
+      if (!committed) {
+        this.data = previous;
+        this.shift = shift;
+        this.jobs = jobs;
+      }
+    }
+  }
+  tick(now = Date.now()) {
+    if (!this.jobs.some((j) => j.due && j.due <= now)) return;
+    this.transact(() => {
+      for (const j of this.jobs
+        .filter((j) => j.due && j.due <= now)
+        .sort((a, b) => a.due - b.due))
+        this.log(settle(j, this.data));
+      return undefined;
+    });
+  }
+  private unknownDevices() {
+    const now = Date.now();
+    return [
+      ...new Set([
+        ...(this.data.unverified || []),
+        ...stationCodes
+          .filter((c) => c !== "04")
+          .flatMap((c) => ["01", "02"].map((p) => pumpKey(c, p)))
+          .filter((k) => stale(k, now)),
+      ]),
+    ];
+  }
+  overview() {
+    this.tick();
+    return {
+      stopped: this.data.stopped,
+      unverified: this.unknownDevices(),
+      pending: this.jobs.filter((j) => j.due).map(device),
+      acknowledged: Object.keys(this.data.ack),
+    };
+  }
+  private openWork() {
+    return this.jobs
+      .filter(
+        (j) =>
+          active(j) ||
+          (j.response === "timeout" &&
+            !j.state.fields.reqVerified &&
+            this.data.unverified?.includes(device(j))),
+      )
+      .map((j) => {
+        const f = j.state.fields;
+        if (j.kind === "review")
+          return (
+            j.id +
+            " · Trạm " +
+            f.revStation +
+            " · " +
+            (j.state.review === "sent" ? "Chờ kỹ sư" : "Chờ trưởng ca") +
+            " · " +
+            f.revBy
+          );
+        return (
+          j.id +
+          " · Trạm " +
+          f.reqStation +
+          " · Bơm " +
+          f.reqPump +
+          " · " +
+          (j.response === "timeout"
+            ? "Chưa xác minh " + f.reqCmd
+            : j.response === "pending"
+              ? "Chờ PLC"
+              : j.state.request === "waiting"
+                ? "Chờ duyệt"
+                : "Chờ xác nhận")
+        );
+      });
+  }
+  inbox(p: Profile) {
+    this.tick();
+    const copy = Object.assign(new Shift(), structuredClone(this.shift)),
+      ticket = this.pick(p);
+    if (ticket) {
+      this.loadTicket(copy, ticket);
+      if (
+        ticket.status !== statuses.done &&
+        !this.focus.has(p) &&
+        ((p.role === "lead" && (ticket.supervisor || "thanh") === p.user) ||
+          ticket.assignee === p.user)
+      )
+        this.focus.set(p, ticket.id);
+    } else {
+      copy.incident = "new";
+      copy.assignee = "";
+      for (const k of Object.keys(copy.fields))
+        if (k.startsWith("case")) delete copy.fields[k];
+    }
+    const list = this.jobs.filter((j) => accessible(p, j)),
+      focus = this.workFocus.get(p) || {};
+    const req = selected(list, "request", focus),
+      rev = selected(list, "review", focus);
+    if (req || rev)
+      this.workFocus.set(p, {
+        ...focus,
+        ...(req ? { request: req.id } : {}),
+        ...(rev ? { review: rev.id } : {}),
+      });
+    if (req) {
+      copy.owner = req.state.owner;
+      copy.approver = req.state.approver;
+      copy.request = req.state.request;
+      Object.assign(copy.fields, req.state.fields);
+    }
+    if (rev) {
+      copy.reporter = rev.state.reporter;
+      copy.reviewer = rev.state.reviewer;
+      copy.review = rev.state.review;
+      Object.assign(copy.fields, rev.state.fields);
+    }
+    const canSupervise = !!ticket && (ticket.supervisor || "thanh") === p.user;
+    const operator = p.role === "operator";
+    const tickets = this.tickets(p);
+    const outstanding = this.openWork();
+
+    const involved = new Set(
+      this.jobs
+        .filter(
+          (j) =>
+            [
+              j.state.owner,
+              j.state.approver,
+              j.state.reporter,
+              j.state.reviewer,
+            ].includes(p.user) ||
+            (p.role === "engineer" && j.kind === "review"),
+        )
+        .map((j) => j.id),
+    );
+    return {
+      ...copy.inbox(p),
+      canSupervise,
+      jobs: list.map((j) => summarize(j, p)),
+      shared: {
+        ...this.data,
+        active: ticket?.id || "",
+        unverified: this.unknownDevices(),
+        tickets,
+        logs: this.data.logs
+          .filter(
+            (e) =>
+              p.role !== "maintenance" || tickets.some((t) => t.id === e.ref),
+          )
+          .map((e) =>
+            /^(REQ|REV)-/.test(e.ref) && !involved.has(e.ref)
+              ? { ...e, detail: "" }
+              : e,
+          ),
+        received: operator
+          ? this.data.received.filter(
+              (r) => r.sender === p.name || r.recipient === p.name,
+            )
+          : [],
+        outstanding: operator ? outstanding : [],
+        openCount:
+          outstanding.length +
+          tickets.filter((t) => t.status !== statuses.done).length,
+        pendingShift: !!this.shift.recipient && !this.shift.accepted,
+        baselines: p.role === "manager" ? this.data.baselines : undefined,
+        openReviews: this.jobs
+          .filter((j) => j.kind === "review" && active(j))
+          .map((j) => j.state.fields.revStation),
+        pending: this.jobs.filter((j) => j.due).map(device),
+        response: req?.response ?? ("idle" as const),
+        restart:
+          req?.state.fields.reqType === "start" && req.response === "confirmed"
+            ? {
+                by: p.name,
+                station: req.state.fields.reqStation,
+                pump: req.state.fields.reqPump,
+                ref: req.id,
+              }
+            : undefined,
+        reports: p.role === "manager" ? this.data.reports : {},
+      },
+    };
+  }
+  apply(p: Profile, a: string, to: string, f: Fields, mode = "confirmed") {
+    this.tick();
+    if (!allowed(p.role, a)) return "Không có quyền thực hiện thao tác này.";
+    const focus = this.workFocus.get(p) || {};
+    if (a === "selectWork") {
+      if (
+        f.id === "new" &&
+        p.role === "operator" &&
+        (f.kind === "request" || f.kind === "review")
+      ) {
+        this.workFocus.set(p, { ...focus, [f.kind]: "new" });
+        return;
+      }
+      const job = this.jobs.find((j) => j.id === f.id && accessible(p, j));
+      if (!job) return "Không có hồ sơ phù hợp với phiên này.";
+      this.workFocus.set(p, { ...focus, [job.kind]: job.id });
+      return;
+    }
+    let changed: Work | undefined;
+    if (a === "selectTicket") {
+      if (!this.tickets(p).some((t) => t.id === f.ticket))
+        return "Không tìm thấy sự cố.";
+      this.focus.set(p, f.ticket);
+      return;
+    }
+    const error = this.transact(() => {
+      const d = this.data,
+        s = this.shift,
+        x = s.fields,
+        now = Date.now();
+      const pump = f.pump || "01";
+      let station = f.station || "",
+        result = "Đã ghi nhận",
+        ref = "EV-" + (d.version + 1),
+        detail = "";
+      if (station && !stationCodes.includes(station))
+        return "Trạm không hợp lệ.";
+      if (!["01", "02"].includes(pump)) return "Bơm không hợp lệ.";
+      const duty = d.duty!;
+      if (["offerDuty", "cancelDuty", "acceptDuty"].includes(a)) {
+        if (f.dutyRevision !== String(duty.revision))
+          return "Lịch trực đã thay đổi. Mở lại thông tin ca.";
+        if (a === "acceptDuty") {
+          if (duty.next !== p.user) return "Bạn chưa được mời nhận trực.";
+          const previous = duty.current;
+          duty.current = p.user;
+          delete duty.next;
+          let count = 0;
+          for (const t of d.tickets) {
+            if (
+              t.status === statuses.done ||
+              (t.supervisor || "thanh") !== previous
+            )
+              continue;
+            t.supervisor = p.user;
+            t.revision = (t.revision || 0) + 1;
+            count++;
+            this.log({
+              at: now,
+              actor: p.name,
+              station: t.station,
+              action: titles.acceptDuty,
+              ref: t.id,
+              result: t.status,
+              detail: leadName(previous) + " → " + p.name,
+            });
+          }
+          detail =
+            leadName(previous) + " → " + p.name + " · " + count + " sự cố mở";
+        } else {
+          if (p.user !== duty.current)
+            return "Chỉ trưởng ca đang trực được giao trực.";
+          if (a === "offerDuty") {
+            if (duty.next || !["thanh", "ha"].includes(to) || to === p.user)
+              return "Kiểm tra lại người nhận trực.";
+            duty.next = to;
+            result = "Chờ xác nhận";
+            detail = p.name + " → " + leadName(to);
+          } else {
+            if (!duty.next) return "Không có lượt giao trực.";
+            detail = leadName(duty.next);
+            delete duty.next;
+          }
+        }
+        duty.revision++;
+        ref = "DUTY-" + duty.revision;
+      }
+      if (a === "withdraw") {
+        if (
+          s.accepted ||
+          s.sender !== p.user ||
+          !x.shiftId ||
+          f.handover !== x.shiftId
+        )
+          return "Phiếu đã thay đổi hoặc đã được nhận.";
+        ref = x.shiftId;
+        detail = x.shiftFrom + " → " + x.shiftTo;
+        s.sender = "";
+        s.recipient = "";
+        for (const k of Object.keys(x)) if (k.startsWith("shift")) delete x[k];
+      }
+      if (a === "baseline") {
+        if (!validScope(f.key) || !f.source?.trim())
+          return "Chọn phạm vi và nhập nguồn số liệu.";
+        const fields = Array.from(
+          { length: 6 },
+          (_, i) => f["v" + i]?.trim() || "",
+        );
+        const values = fields.map((v) => Number(v.replace(",", ".")));
+        if (
+          fields.some((v) => !/^\d+(?:[.,]\d+)?$/.test(v)) ||
+          !validBaseline(values)
+        )
+          return "Kiểm tra lại sáu chỉ số và đơn vị.";
+        const current = d.baselines?.[f.key];
+        if (String(current?.at || 0) !== f.previous)
+          return "Dữ liệu đối chiếu vừa thay đổi. Mở lại báo cáo.";
+        (d.baselines ??= {})[f.key] = {
+          at: now,
+          source: f.source.trim(),
+          values,
+        };
+        detail = [f.key, f.source, values.join(" / ")].join(" · ");
+        station = f.key.split("|")[2].match(/0[1-6]$/)?.[0] || "";
+      }
+      if (a === "quality") {
+        if (!station || !qualityKinds.includes(f.category) || !f.note?.trim())
+          return "Chọn trạm, loại ngoại lệ và nhập bằng chứng.";
+        if (f.category !== qualityKinds[2] && !alarmNames[station])
+          return "Trạm này không có cảnh báo để đối chiếu.";
+        if (
+          d.logs.some(
+            (e) =>
+              e.action === titles.quality &&
+              e.station === station &&
+              e.result === f.category &&
+              e.detail === f.note.trim(),
+          )
+        )
+          return "Ngoại lệ này đã được ghi nhận.";
+        detail = f.note.trim();
+        result = f.category;
+      }
+      if (jobActions.has(a)) {
+        const entry = changeJob(this.jobs, d, p, a, to, f, mode, focus, now);
+        if (typeof entry === "string") return entry;
+        if (a === "conclude" && f.repair === "yes") {
+          const j = this.jobs.find((j) => j.id === entry.ref)!;
+          const rev = j.state.fields;
+          if (
+            rev.revProposal !== "repair" ||
+            d.tickets.some((t) => t.review === j.id)
+          )
+            return "Không có đề xuất sửa chữa đang chờ.";
+          const ticket: Ticket = {
+            id: this.nextId(),
+            review: j.id,
+            station: rev.revStation,
+            supervisor: p.user,
+            device: rev.revStation === "05" ? "Cảm biến mức" : "Bơm 02",
+            owner: p.name,
+            description: [
+              j.id,
+              rev.revConclusion,
+              rev.revEvidence,
+              rev.revReply,
+            ].join(" · "),
+            status: statuses.new,
+            worker: "",
+            lead: "",
+            result: "",
+            at: now,
+            revision: 1,
+          };
+          d.tickets.unshift(ticket);
+          d.active = ticket.id;
+          rev.revTicket = ticket.id;
+          entry.detail += " · " + ticket.id;
+          this.log({
+            at: now,
+            actor: p.name,
+            station: ticket.station,
+            action: titles.create,
+            ref: ticket.id,
+            result: ticket.status,
+            detail: "Chuyển từ " + j.id,
+          });
+        }
+        this.log(entry);
+        changed = this.jobs.find(
+          (j) => j.id === entry.ref || j.state.fields.reqCmd === entry.ref,
+        );
+        return undefined;
+      }
+      if (a === "restart") {
+        const key = pumpKey(station, pump);
+        if (
+          stale(key, now) ||
+          !d.stopped.includes(key) ||
+          d.unverified?.includes(key) ||
+          this.jobs.some((j) => active(j) && device(j) === key)
+        )
+          return "Chưa thể bật bơm này.";
+        ref = "PLC-" + (110 + d.version);
+        const start = new Shift();
+        start.owner = p.user;
+        start.request = "confirmed";
+        start.fields = {
+          reqOwner: p.name,
+          reqStation: station,
+          reqPump: pump,
+          reqType: "start",
+          reqCmd: ref,
+          reqId: ref,
+          reqSent: String(now),
+          reqAt: String(now),
+          reqReason: "Bật lại bơm",
+        };
+        const job = snapshot("request", start);
+        job.due = now + 2400;
+        job.response = "pending";
+        job.outcome =
+          mode === "timeout"
+            ? "timeout"
+            : mode === "rejected"
+              ? "rejected"
+              : "confirmed";
+        this.jobs.unshift(job);
+        changed = job;
+        d.response = "pending";
+        result = "Đang chờ PLC";
+        detail = "Bật Bơm " + pump;
+      }
+      if (a === "ack") {
+        station = station || "03";
+        if (!alarmNames[station] || d.ack[station])
+          return "Cảnh báo đã được tiếp nhận hoặc không tồn tại.";
+        d.ack[station] = { by: p.name, at: now };
+        detail = alarmNames[station];
+        result = "Đã nhận";
+      }
+      if (a === "report") {
+        if (!validScope(f.key) || !f.note?.trim()) return "Cần nhập kết luận.";
+        d.reports[f.key] = f.note;
+        detail = "Báo cáo vận hành · " + f.key;
+        station = f.key.split("|")[2].match(/0[1-6]$/)?.[0] || "";
+      }
+      if (
+        [
+          "takeCase",
+          "escalate",
+          "assign",
+          "update",
+          "finish",
+          "verify",
+          "reassign",
+        ].includes(a)
+      ) {
+        const t = this.selected(p);
+        if (!t || (p.role === "lead" && (t.supervisor || "thanh") !== p.user))
+          return "Không phải trưởng ca phụ trách hồ sơ.";
+
+        if (
+          (f.ticket && f.ticket !== t.id) ||
+          (f.revision !== undefined && Number(f.revision) !== (t.revision || 0))
+        )
+          return "Hồ sơ đã thay đổi. Mở lại sự cố.";
+        this.loadTicket(s, t);
+        if (a === "takeCase" || a === "escalate") {
+          if (t.status === "Đã xử lý") return "Phiếu đã đóng.";
+          if (a === "takeCase") {
+            if (t.assignee !== p.user || t.takenBy)
+              return "Không thể nhận việc.";
+            t.takenBy = p.user;
+            detail = p.name;
+          } else {
+            if (
+              !f.note?.trim() ||
+              !f.follow?.trim() ||
+              !["waiting", "called"].includes(f.contact) ||
+              (f.contact === "called" &&
+                (!f.person?.trim() || !f.channel?.trim()))
+            )
+              return "Kiểm tra đầu mối và nội dung liên hệ.";
+            result =
+              f.contact === "called"
+                ? "Đã ghi nhận liên hệ"
+                : "Chưa xác minh đầu mối";
+            detail = [
+              result,
+              f.contact === "called" ? f.person + " · " + f.channel : "",
+              f.note,
+              "Theo dõi: " + f.follow,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            t.followUp = detail;
+          }
+          t.revision = (t.revision || 0) + 1;
+          station = t.station;
+          ref = t.id;
+        }
+        if (a === "update" && t.assignee === p.user) t.takenBy = p.user;
+        if (a === "finish" && (!t.command || t.readback)) {
+          if (f.resolution !== "resolved" || !f.source?.trim())
+            return "Cần xác minh đã khắc phục và ghi nguồn báo cáo.";
+          t.source = f.source.trim();
+          t.verifiedBy = p.user;
+        }
+        if (a === "reassign") {
+          delete t.takenBy;
+          if (
+            t.status !== statuses.assigned ||
+            !f.note?.trim() ||
+            !["minh", "lan", "bao"].includes(to) ||
+            s.assignee === to
+          )
+            return "Chọn người khác và ghi lý do đổi người xử lý.";
+          const previous = t.worker;
+          s.incident = "new";
+          const reason = s.apply(p, "assign", to, {});
+          if (reason) return reason;
+          t.worker = x.caseWorker;
+          t.assignee = to;
+          t.lead = p.name;
+          t.revision = (t.revision || 0) + 1;
+          if (t.result) {
+            t.result = "";
+            x.caseResult = "";
+          }
+          station = t.station;
+          ref = t.id;
+          result = t.status;
+          detail = previous + " → " + t.worker + " · " + f.note;
+        }
+        if (a === "finish" && t.command && !t.readback)
+          return "Cần lưu kết quả và đối soát PLC trước khi hoàn thành.";
+        if (a === "verify") {
+          const job = this.jobs.find(
+            (j) =>
+              j.state.fields.reqCmd === t.command && j.response === "timeout",
+          );
+          if (
+            !t.command ||
+            !job ||
+            t.command !== f.command ||
+            t.readback ||
+            job.state.fields.reqVerified ||
+            !t.result?.trim() ||
+            !d.unverified?.includes(device(job))
+          )
+            return "Cần có kết quả kiểm tra và lệnh chưa xác minh.";
+          if (stale(device(job), now)) return "Số đo đối soát đã quá hạn.";
+          const reading = process.env.VITE_MOCK_READBACK ?? "running";
+          if (!["running", "stopped"].includes(reading))
+            return "Chưa có số đo mới. Giữ nguyên trạng thái chưa xác minh.";
+          const key = device(job);
+          d.unverified = d.unverified.filter((k) => k !== key);
+          d.stopped = d.stopped.filter((k) => k !== key);
+          if (reading === "stopped") d.stopped.push(key);
+          t.readback = reading === "stopped" ? "stopped" : "running";
+          t.verifiedAt = now;
+          t.revision = (t.revision || 0) + 1;
+          const jf = job.state.fields;
+          jf.reqVerified = String(now);
+          jf.reqReading = reading;
+          station = t.station;
+          ref = t.command;
+          result =
+            reading === "stopped" ? "Đã đối soát · Dừng" : "Đã đối soát · Chạy";
+          detail = [job.id, t.id, "Số đo mới từ PLC mô phỏng"].join(" · ");
+          this.log({
+            at: now,
+            station,
+            actor: p.name,
+            action: titles.verify,
+            ref: t.id,
+            result,
+            detail: t.command + " · " + job.id,
+          });
+        }
+      }
+      if (a === "create") {
+        if (!f.description?.trim() || !station) return "Nhập mô tả sự cố.";
+        s.incident = "new";
+        d.active = this.nextId();
+        const ticket: Ticket = {
+          id: d.active,
+          supervisor: p.role === "lead" ? p.user : duty.current,
+          device: f.command
+            ? "Bơm " + pump
+            : station === "05"
+              ? "Cảm biến mức"
+              : station === "04"
+                ? "PLC trạm"
+                : "Bơm " + (f.pump || "02"),
+          owner: p.name,
+          station,
+          description: f.description,
+          status: statuses.new,
+          at: now,
+          worker: "",
+          lead: "",
+          result: "",
+        };
+        if (f.command) {
+          const j = this.jobs.find(
+            (j) =>
+              j.state.fields.reqCmd === f.command &&
+              j.state.owner === p.user &&
+              !j.state.fields.reqVerified &&
+              j.response === "timeout" &&
+              device(j) === pumpKey(station, pump),
+          );
+          if (!j || d.tickets.some((t) => t.command === f.command))
+            return "Lệnh không hợp lệ hoặc đã có sự cố liên kết.";
+          ticket.command = f.command;
+        }
+        d.tickets.unshift(ticket);
+      }
+      if (["update", "finish"].includes(a) && !f.result?.trim())
+        return "Cần nhập kết quả.";
+      if (a === "receive" && f.handover && f.handover !== x.shiftId)
+        return "Phiếu bàn giao đã thay đổi.";
+      if (a === "handover") {
+        if (s.recipient && !s.accepted) return "Đã có phiếu đang chờ nhận.";
+        d.handoverSeq =
+          Math.max(
+            d.handoverSeq || 0,
+            108 + d.received.length,
+            ...d.logs
+              .filter((e) => /^SH-\d+$/.test(e.ref))
+              .map((e) => Number(e.ref.slice(3))),
+          ) + 1;
+        x.shiftId = "SH-" + d.handoverSeq;
+        x.shiftTime = String(now);
+      }
+      const error = s.apply(p, a, to, f);
+      if (error) return error;
+      if (["create", "assign", "update", "finish"].includes(a)) {
+        const ticket = a === "create" ? d.tickets[0] : this.selected(p);
+        ticket.revision = (ticket.revision || 0) + 1;
+        ticket.assignee = s.assignee;
+        ticket.status = statuses[s.incident];
+        ticket.worker = x.caseWorker || "";
+        ticket.lead = x.caseLead || "";
+        ticket.result = x.caseResult || "";
+        ref = ticket.id;
+        station = ticket.station;
+        result = ticket.status;
+        detail =
+          a === "finish"
+            ? ticket.result + " · Nguồn: " + ticket.source
+            : a === "assign"
+              ? ticket.worker
+              : ticket.result || ticket.description;
+      }
+      if (a === "receive") {
+        ref = x.shiftId;
+        d.onShift = p.name;
+        const alarm = Object.entries(alarmNames).map(
+          ([code, name]) =>
+            "Trạm " +
+            code +
+            " · " +
+            name +
+            " · " +
+            (d.ack[code] ? "Đã nhận bởi " + d.ack[code].by : "Chưa nhận"),
+        );
+        const open = d.tickets
+          .filter((t) => t.status !== statuses.done)
+          .map((t) =>
+            [
+              t.id,
+              "Trạm " + t.station,
+              t.device || alarmNames[t.station],
+              t.status,
+              t.worker.split(" ")[0],
+              t.command,
+              t.followUp,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          );
+        d.received.unshift({
+          id: ref,
+          sender: x.shiftFrom,
+          recipient: p.name,
+          note: x.shiftNote,
+          at: now,
+          open: [...open, ...this.openWork()],
+          alarms: alarm,
+        });
+      }
+      if (a === "handover") {
+        ref = x.shiftId;
+        detail = x.shiftFrom + " → " + x.shiftTo;
+      }
+      this.log({
+        at: now,
+        actor: p.name,
+        station,
+        action: titles[a],
+        ref,
+        result,
+        detail,
+      });
+      return undefined;
+    });
+    if (!error && changed)
+      this.workFocus.set(p, { ...focus, [changed.kind]: changed.id });
+    if (!error && ["assign", "update", "finish"].includes(a))
+      this.focus.set(p, this.selected(p).id);
+    if (!error && (a === "create" || (a === "conclude" && f.repair === "yes")))
+      this.focus.set(p, this.data.active);
+    if (!error && (a === "confirm" || a === "restart") && this.path)
+      setTimeout(() => this.tick(), 2500).unref();
+    return error;
+  }
+}
+let local: Ledger | undefined;
+export function localLedger() {
+  return (local ??= new Ledger(
+    process.env.VERCEL ||
+      process.env.C2_TEST === "1" ||
+      process.env.VITEST ||
+      process.argv.includes("build")
+      ? ""
+      : resolve(process.env.C2_DATA_DIR || ".c2", "operations.json"),
+  ));
+}
