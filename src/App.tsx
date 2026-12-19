@@ -34,6 +34,64 @@ const panelStyles = styles.map((raw) => {
   return style;
 });
 type Operations = ReturnType<typeof useOperations>;
+// Decorate the projected layers only. Workflow state stays in project and operations.
+function feedback(node: Item, parent: Item) {
+  const name = node.name ?? "";
+  const panel = parent.name ?? "";
+  const tag = (kind: string, tone: string) => ({
+    "data-feedback": kind,
+    "data-tone": tone,
+  });
+
+  if (node.text !== undefined) {
+    const text = node.text;
+    if (panel === "Chi tiết hồ sơ") {
+      if (text.startsWith("Chỉ xác nhận hoàn thành sau khi kiểm tra"))
+        return tag("hint", "warning");
+      if (/^(Sau khi gửi, hồ sơ sẽ|Chọn một người để tiếp nhận|Bạn sẽ nhận thông báo khi sự cố)/.test(text))
+        return tag("hint", "info");
+    }
+    if (parent.w === 1106 && node.x === 384) {
+      if (/^(Đã kết nối|Đã xác nhận lúc|Đã dừng)/.test(text))
+        return tag("value", "success");
+      if (/^(PLC từ chối|Quá hạn|Chưa xác minh)/.test(text))
+        return tag("value", "error");
+      if (/^(Chờ phê duyệt|Chờ xác nhận|Đang chờ PLC)/.test(text) || text.includes("Chờ bạn xác nhận"))
+        return tag("value", "waiting");
+      if (/^(Chưa gửi|Đang chạy)/.test(text)) return tag("value", "neutral");
+    }
+    return;
+  }
+
+  if (name === "Trạng thái hồ sơ") {
+    const status = node.items?.find((child) => child.text)?.name;
+    if (status === "status0") return tag("badge", "waiting");
+    if (status === "status1") return tag("badge", "active");
+    if (status === "status2") return tag("badge", "success");
+  }
+  if (name === "Thông báo") {
+    if (panel === "Xác nhận dừng bơm") return tag("message", "warning");
+    if (/từ chối|Quá thời gian chờ/.test(panel)) return tag("message", "error");
+    if (panel.startsWith("Đang chờ")) return tag("message", "waiting");
+    if (panel.endsWith("đã dừng")) return tag("message", "success");
+    return tag("message", "info");
+  }
+  if (name.startsWith("Phạm vi bàn giao"))
+    return tag("message", panel.endsWith("· Đã nhận") ? "success" : "info");
+  if (name.startsWith("Đã lưu") && panel === "Chi tiết hồ sơ")
+    return tag("saved", "success");
+
+  if (panel.startsWith("Tiến trình /") && node.w === node.h && (node.w === 40 || node.w === 48)) {
+    // Reuse the semantic fills from the exported progress markers.
+    const fill = panelStyles[node.style]?.backgroundColor;
+    if (node.items?.[0]?.text === "✓") return tag("step", "success");
+    if (fill === "var(--ca1292b)") return tag("step", "error");
+    if (fill === "var(--c805000)") return tag("step", "waiting");
+    if (fill === "var(--c205e84)") return tag("step", "active");
+    if (fill === "var(--cf2f3f4)") return tag("step", "neutral");
+  }
+}
+
 function Layer({
   node,
   parent,
@@ -131,6 +189,7 @@ function Layer({
             ? node.name
             : undefined
         }
+        {...feedback(node, parent)}
         aria-disabled={node.name === "caseDisabled" || undefined}
         title={node.name === "Giá trị" ? node.text : undefined}
         className={className}
@@ -168,6 +227,7 @@ function Layer({
           : undefined
       }
       data-layer={node.name}
+      {...feedback(node, parent)}
       className={className}
       style={{
         ...style,

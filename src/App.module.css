@@ -350,12 +350,153 @@
   color: var(--c205e84);
   border-radius: 5px;
 }
-.stage [data-layer="status0"]:before {
-  content: "◷ ";
+
+/* C2 | Trạng thái hồ sơ và xác nhận */
+.stage {
+  --c2-wait-bg: #fff3d8;
+  --c2-wait: #854807;
+  --c2-info-bg: #e5f1fc;
+  --c2-info: #165989;
+  --c2-ok-bg: #e3f5ec;
+  --c2-ok: #126343;
+  --c2-error-bg: #fdecea;
+  --c2-error: #a52b29;
+  --c2-muted-bg: #f0f3f6;
+  --c2-muted: #526171;
+  --c2-track: #d7e1e9;
+  --c2-clock: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2210%22%20r%3D%228.5%22%2F%3E%3Cpath%20d%3D%22M10%205.7V10l3.2%202%22%2F%3E%3C%2Fsvg%3E");
+  --c2-dot: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2210%22%20r%3D%228.5%22%20stroke%3D%22none%22%20fill%3D%22black%22%20opacity%3D%22.2%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2210%22%20r%3D%224.3%22%20fill%3D%22black%22%20stroke%3D%22none%22%2F%3E%3C%2Fsvg%3E");
+  --c2-check: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20stroke%3D%22none%22%20fill%3D%22black%22%20fill-rule%3D%22evenodd%22%20d%3D%22M10%201a9%209%200%201%200%200%2018%209%209%200%201%200%200-18ZM4.8%2010l1.4-1.4%202.6%202.6%205-5%201.4%201.4-6.4%206.4Z%22%2F%3E%3C%2Fsvg%3E");
+  --c2-info-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2210%22%20r%3D%228.5%22%2F%3E%3Cpath%20d%3D%22M10%209v5M10%206v.1%22%2F%3E%3C%2Fsvg%3E");
+  --c2-alert: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2210%22%20r%3D%228.5%22%2F%3E%3Cpath%20d%3D%22M10%206v5M10%2014v.1%22%2F%3E%3C%2Fsvg%3E");
 }
-.stage [data-layer="status1"]:before {
-  content: "▸ ";
+
+.stage[data-dark="yes"] {
+  --c2-wait-bg: #43351f;
+  --c2-wait: #ffd589;
+  --c2-info-bg: #1f3d56;
+  --c2-info: #a9d9ff;
+  --c2-ok-bg: #173d31;
+  --c2-ok: #97e5bd;
+  --c2-error-bg: #4c272a;
+  --c2-error: #ffbab5;
+  --c2-muted-bg: #333b43;
+  --c2-muted: #c8d2dc;
+  --c2-track: #495969;
 }
-.stage [data-layer="status2"]:before {
-  content: "✓ ";
+
+.stage [data-feedback] {
+  --feedback-bg: var(--c2-info-bg);
+  --feedback-fg: var(--c2-info);
+  --feedback-icon: var(--c2-info-icon);
+  --edge: 14%;
+  background-color: var(--feedback-bg) !important;
+  color: var(--feedback-fg) !important;
+  border-radius: calc(12 * var(--unit)) !important;
+  box-shadow: inset 0 0 0 max(1px, var(--unit))
+    color-mix(in srgb, var(--feedback-fg) var(--edge), transparent) !important;
+}
+.stage [data-tone="waiting"],
+.stage [data-tone="warning"] {
+  --feedback-bg: var(--c2-wait-bg);
+  --feedback-fg: var(--c2-wait);
+  --feedback-icon: var(--c2-clock);
+}
+.stage [data-tone="warning"] {
+  --feedback-icon: var(--c2-alert);
+}
+.stage [data-tone="active"] {
+  --feedback-icon: var(--c2-dot);
+}
+.stage [data-tone="success"] {
+  --feedback-bg: var(--c2-ok-bg);
+  --feedback-fg: var(--c2-ok);
+  --feedback-icon: var(--c2-check);
+}
+.stage [data-tone="error"] {
+  --feedback-bg: var(--c2-error-bg);
+  --feedback-fg: var(--c2-error);
+  --feedback-icon: var(--c2-alert);
+}
+.stage [data-tone="neutral"] {
+  --feedback-bg: var(--c2-muted-bg);
+  --feedback-fg: var(--c2-muted);
+}
+.stage :is([data-feedback="badge"], [data-feedback="value"], [data-feedback="step"]) {
+  border-radius: 999px !important;
+}
+
+/* Span the exported grid, including the original top and bottom text insets. */
+.cell[data-feedback] > .copy,
+.copy[data-feedback] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center !important;
+  gap: calc(8 * var(--unit));
+  line-height: 1.35 !important;
+  white-space: nowrap !important;
+  font-weight: 600 !important;
+}
+.cell[data-feedback] > .copy {
+  grid-area: 1 / 1 / -1 / -1 !important;
+  color: inherit !important;
+}
+.cell[data-feedback="badge"] > .copy {
+  font-size: calc(16 * var(--unit)) !important;
+}
+.stage [data-layer="Chi tiết hồ sơ"] [data-feedback="badge"] > .copy {
+  font-size: calc(18 * var(--unit)) !important;
+}
+.cell[data-feedback="message"] > .copy,
+.copy[data-feedback="hint"] {
+  --icon-size: calc(26 * var(--unit));
+  justify-content: flex-start !important;
+  text-align: left !important;
+  gap: calc(16 * var(--unit));
+  padding-inline: calc(22 * var(--unit));
+  font-size: calc(19 * var(--unit)) !important;
+  font-weight: 500 !important;
+  white-space: normal !important;
+}
+.copy[data-feedback="hint"] {
+  align-self: center;
+  width: calc(1048 * var(--unit));
+  height: calc(60 * var(--unit));
+}
+.copy[data-feedback="value"] {
+  align-self: center;
+  justify-self: start;
+  height: calc(40 * var(--unit));
+  padding-inline: calc(16 * var(--unit));
+  font-size: calc(19 * var(--unit)) !important;
+}
+.cell[data-feedback]:not([data-feedback="step"]) > .copy::before,
+.copy[data-feedback]::before {
+  content: "";
+  flex: none;
+  width: var(--icon-size, 1em);
+  height: var(--icon-size, 1em);
+  background: currentColor;
+  -webkit-mask: var(--feedback-icon) center / contain no-repeat;
+  mask: var(--feedback-icon) center / contain no-repeat;
+}
+.copy[data-feedback="value"]::before {
+  width: .5em;
+  height: .5em;
+  border-radius: 50%;
+  -webkit-mask: none;
+  mask: none;
+}
+.stage [data-feedback="step"]:not([data-tone="success"], [data-tone="neutral"]) {
+  --edge: 42%;
+}
+.stage [data-layer^="Tiến trình /"] > [data-layer="Phân cách"] {
+  border-radius: 999px !important;
+  background-color: var(--c2-track) !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage [data-feedback] {
+    transition: background-color 160ms ease-out, color 160ms ease-out, box-shadow 160ms ease-out;
+  }
 }
