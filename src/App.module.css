@@ -8,7 +8,7 @@
   font-family: "Be Vietnam Pro", sans-serif;
 }
 :global(body) {
-  background: #f2f3f4;
+  background: var(--cf2f3f4);
 }
 .stage {
   display: grid;
@@ -34,7 +34,7 @@
 }
 .stage[data-display="monitor"] {
   min-height: 100dvh;
-  background: #d6d8da;
+  background: var(--cd6d8da);
 }
 :global(:root) {
   view-transition-name: none;
@@ -94,7 +94,7 @@
 }
 .action:focus-visible,
 .input:focus {
-  outline: 2px solid #245d83;
+  outline: 2px solid var(--c245d83);
   outline-offset: -2px;
 }
 .input {
@@ -110,7 +110,7 @@
   position: fixed;
   bottom: 16px;
   right: 16px;
-  background: #242729;
+  background: var(--toast-bg, #242729);
   color: white;
   padding: 12px 20px;
   z-index: 10;
@@ -120,9 +120,9 @@
   z-index: 12;
   max-height: 70vh;
   overflow: auto;
-  background: #f2f3f4;
-  color: #242729;
-  border: 1px solid #a8adb1;
+  background: var(--cf2f3f4);
+  color: var(--c242729);
+  border: 1px solid var(--ca8adb1);
   border-radius: 5px;
   box-shadow: 0 5px 14px #0a1c2929;
 }
@@ -134,7 +134,7 @@
   cursor: pointer;
 }
 .popup button:hover {
-  background: #dce9f1;
+  background: var(--cdce9f1);
 }
 .copy {
   text-rendering: geometricPrecision;
@@ -158,17 +158,17 @@
 
 .launch {
   min-height: 100dvh;
-  background: #d6d8da;
+  background: var(--cd6d8da);
   display: grid;
   place-items: center;
   padding: 24px;
-  color: #242729;
+  color: var(--c242729);
 }
 .launch section {
   max-width: 570px;
   padding: 32px;
-  background: #f2f3f4;
-  border: 1px solid #a8adb1;
+  background: var(--cf2f3f4);
+  border: 1px solid var(--ca8adb1);
   border-radius: 5px;
   display: grid;
   gap: 22px;
@@ -180,7 +180,7 @@
 }
 .launch button {
   cursor: pointer;
-  background: #245d83;
+  background: var(--button-bg, #245d83);
   color: white;
   font-weight: 600;
   border-radius: 5px;
@@ -191,7 +191,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  color: #245d83;
+  color: var(--c245d83);
 }
 .launch a {
   text-decoration: underline;
@@ -211,9 +211,9 @@
   overflow: auto;
   width: min(630px, 94vw);
   padding: 32px;
-  background: #f2f3f4;
-  border: 1px solid #a8adb1;
-  color: #242729;
+  background: var(--cf2f3f4);
+  border: 1px solid var(--ca8adb1);
+  color: var(--c242729);
   border-radius: 6px;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -228,7 +228,134 @@
   padding: 10px 30px;
   margin-top: 22px;
   cursor: pointer;
-  background: #245d83;
+  background: var(--button-bg, #245d83);
   color: white;
   border-radius: 4px;
+}
+
+.stage [data-layer^="caseAction:"],
+.stage [data-layer="caseDisabled"] {
+  background: var(--cdce9f1);
+  color: var(--c205e84);
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+}
+.stage [data-layer="caseDisabled"] {
+  opacity: 0.55;
+}
+.restricted {
+  color: var(--c696f74);
+  cursor: help;
+  pointer-events: auto;
+}
+.restricted:before {
+  content: "⊘ ";
+}
+.restricted:focus:after,
+.restricted:hover:after {
+  content: attr(title);
+  position: fixed;
+  top: 15vh;
+  right: 10vw;
+  background: #202d37;
+  color: white;
+  padding: 12px;
+  z-index: 90;
+  font-size: 15px;
+}
+.detail h3 {
+  font-weight: 650;
+  margin: 18px 0 6px;
+}
+.detail article button {
+  margin-right: 10px;
+}
+
+.stage[data-dark="yes"] {
+  color-scheme: dark;
+  --button-bg: #245d83;
+  --toast-bg: #202326;
+  --cd6d8da: #202326;
+  --cf2f3f4: #292b2d;
+  --c242729: #e8e9ea;
+  --c24272a: #e8e9ea;
+  --c696f74: #c4c8cb;
+  --c4d5358: #c4c8cb;
+  --cffffff: #35383a;
+  --ca8adb1: #687983;
+  --ce9ebed: #404345;
+  --cf7f8fa: #303336;
+  --cfafbfc: #35383a;
+  --cdce9f1: #304555;
+  --cddeaf1: #304555;
+  --cdceaf2: #304555;
+  --cd7e8f2: #304555;
+  --ccce0ec: #304555;
+  --c205e84: #9acaf0;
+  --cf4e6bf: #493924;
+  --cf0e4c5: #493924;
+  --cf2e6c5: #493924;
+  --c805000: #ffd684;
+  --c705000: #ffd684;
+  --c17623c: #96e7bd;
+  --c17613c: #96e7bd;
+  --cd7ebde: #173f30;
+  --cdcece2: #173f30;
+  --cf2dadb: #482d30;
+  --cab2029: #ffa6a8;
+  --c8b4200: #ffc078;
+  --c5b4878: #d3c8ed;
+  --ce6dff0: #3e354f;
+  --cdae0e3: #404345;
+  --ccfd4d7: #404345;
+  --cd6e3e5: #374d52;
+  --cdeebf3: #304555;
+  --c245d83: #9acaf0;
+}
+.stage[data-dark="yes"] [data-layer="Thanh điều hành / C2"] {
+  --cffffff: #ffffff;
+  --cd6d8da: #d6d8da;
+  --cf2f3f4: #f2f3f4;
+}
+
+.sim {
+  position: fixed;
+  top: 0;
+  left: 28%;
+  font-size: 13px;
+  color: #fff;
+  background: #805000;
+  padding: 3px 10px;
+  border-radius: 0 0 5px 5px;
+  z-index: 20;
+}
+.sim button {
+  margin-left: 12px;
+  background: #fff;
+  color: #242729;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.stage [data-layer^="caseAction:"],
+.stage [data-layer="caseDisabled"],
+.stage [data-layer="→1 | Xem 6 trạm"],
+.stage [data-layer="→5 | Danh sách cảnh báo"] {
+  justify-content: center !important;
+  align-items: center !important;
+  text-align: center !important;
+  background: var(--cdce9f1);
+  color: var(--c205e84);
+  border-radius: 5px;
+}
+.stage [data-layer="status0"]:before {
+  content: "◷ ";
+}
+.stage [data-layer="status1"]:before {
+  content: "▸ ";
+}
+.stage [data-layer="status2"]:before {
+  content: "✓ ";
 }

@@ -58,7 +58,7 @@ export const actions: Record<string, Role[]> = {
   selectTicket: ["operator", "lead", "engineer", "maintenance", "manager"],
   create: ["operator", "lead"],
   takeCase: ["maintenance", "engineer"],
-  escalate: ["operator", "lead"],
+  escalate: ["lead"],
   restart: ["operator"],
   request: ["operator"],
   approve: ["lead"],

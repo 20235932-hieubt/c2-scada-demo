@@ -39,6 +39,8 @@ try {
   console.log("Timeout visible");
   await btn(a, "Lập sự cố");
   await expect(a).toHaveURL(/78$/);
+  await expect(a.getByText("Lệnh nguồn", { exact: true })).toBeVisible();
+  await expect(a.locator('[data-layer="Nguồn sự cố"]')).toContainText("PLC-");
   await a.locator("textarea").fill("Chưa có tín hiệu xác nhận");
   await btn(a, "Gửi sự cố");
   await expect(a).toHaveURL(/76$/);

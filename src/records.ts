@@ -8,6 +8,8 @@ export type EventRow = {
   detail: string;
 };
 export type Receipt = {
+  senderId?: string;
+  recipientId?: string;
   id: string;
   sender: string;
   recipient: string;
@@ -16,7 +18,16 @@ export type Receipt = {
   open: string[];
   alarms: string[];
 };
+export type AlarmEvent = {
+  id: string;
+  station: string;
+  device: string;
+  occurredAt: number;
+  clearedAt?: number;
+};
 export type Ticket = {
+  alarmId?: string;
+  occurredAt?: number;
   review?: string;
   takenBy?: string;
   followUp?: string;
@@ -51,7 +62,32 @@ export type Job = {
   target: number;
 };
 export type Baseline = { values: number[]; source: string; at: number };
+export type HandoverWork = {
+  id: string;
+  station: string;
+  device: string;
+  sender: string;
+  recipient: string;
+  waiting: string;
+  worker: string;
+};
+export const scenarios = {
+  "03": "Áp suất cao · Trạm 03 / Bơm 02",
+  "04": "Mất kết nối PLC · Trạm 04",
+  "05": "Thiếu mẫu mực nước · Trạm 05",
+  rejected: "PLC từ chối lệnh mô phỏng sau khi xác nhận",
+  timeout: "PLC quá hạn · Khóa bơm chờ xác minh",
+  pair: "Tạo hai sự cố chờ tiếp nhận tại trạm 04 và 05",
+};
 export type Shared = {
+  simulation?: {
+    code: string;
+    scenario?: keyof typeof scenarios;
+    run?: string;
+  };
+  alarmEvents?: Record<string, AlarmEvent>;
+  workItems?: HandoverWork[];
+  decisions?: Job[];
   duty?: { current: string; next?: string; revision: number };
   handoverSeq?: number;
   onShift?: string;
@@ -139,6 +175,7 @@ export function stationRoute(code: string, shared?: Shared) {
 }
 
 export type Overview = {
+  alarmEvents?: Shared["alarmEvents"];
   stopped: string[];
   pending: string[];
   unverified: string[];

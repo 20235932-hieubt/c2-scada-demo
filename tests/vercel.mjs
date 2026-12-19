@@ -86,6 +86,24 @@ if (process.argv[2] === "worker") {
     const lead = (await request(b, "login", "", { user: "thanh", password }))
       .cookie;
     assert.equal((await request(b, "session", op)).value.user, "cuong");
+    await request(
+      a,
+      "action",
+      lead,
+      { action: "simulate", fields: { code: "A", scenario: "pair" } },
+      403,
+    );
+    await request(a, "action", op, { action: "escalate" }, 403);
+    await request(
+      a,
+      "action",
+      op,
+      {
+        action: "create",
+        fields: { station: "03", description: "test", alarmId: "stale" },
+      },
+      409,
+    );
     const rev = (await readRow()).revision;
     await request(a, "session", op);
     assert.equal((await readRow()).revision, rev);

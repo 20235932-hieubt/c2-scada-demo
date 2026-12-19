@@ -1,3 +1,4 @@
+import progress from "./progress.json";
 import { origins } from "./routes";
 import { flatten, type Item } from "./model";
 import { stationView, readings } from "./stations";
@@ -13,6 +14,109 @@ import {
 } from "./records";
 import { matchLog, type Values } from "./service";
 import { matches, report, scope, comparison } from "./analytics";
+function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
+  const active = Object.keys(alarmNames).filter((k) => !events?.[k]?.clearedAt);
+  const pending = active.filter((k) => !ack.includes(k)).length;
+  for (const n of flatten(root)) {
+    if (n.items) {
+      const site = n.name?.match(/^→s([345]) .*Thẻ trạm/)?.[1];
+      if (site && events?.["0" + site]?.clearedAt) {
+        for (const item of flatten(n)) {
+          if (
+            [32, 33, 36].includes(item.style ?? -1) &&
+            item.items?.some((v) => v.text?.match(/^[▲◆■]/))
+          ) {
+            item.style = 25;
+            for (const label of item.items)
+              if (label.text) {
+                label.text = /[à-ỹ]/iu.test(label.text)
+                  ? "Không cảnh báo"
+                  : "No alarms";
+                label.style = 26;
+              }
+          }
+          if (site === "3" && item.text?.match(/^6[,.]2 bar$/)) {
+            item.text = item.text.includes(",") ? "4,1 bar" : "4.1 bar";
+            item.style = 17;
+          }
+          if (site === "5" && item.text?.match(/^2[,.]8$/)) {
+            item.text = item.text.includes(",") ? "2,4" : "2.4";
+            item.style = 12;
+          }
+          if (site === "4" && item.text?.match(/^(Từ |Since )/)) {
+            item.text = item.text.startsWith("Từ") ? "Kết nối" : "Online";
+            item.style = 17;
+          }
+        }
+      }
+      const rows = n.items.filter(
+        (c) =>
+          c.name?.includes("C2 / Dòng cảnh báo") ||
+          c.name?.includes("T07 / AL-"),
+      );
+      const slots = rows.map((r) => r.y);
+      let i = 0;
+      let showDetail = true;
+      n.items = n.items.filter((c) => {
+        if (rows.length && c.text?.match(/^(Chi tiết|Details).*›/)) {
+          if (!showDetail) return false;
+          c.y = slots[i - 1] + 14;
+        }
+        const key = c.name?.match(/^→a([345]) /)?.[1];
+        const station = key
+          ? "0" + key
+          : c.name?.includes("T07 / AL-")
+            ? c.name.match(/Trạm (0[345])/)?.[1]
+            : undefined;
+        if (station) showDetail = active.includes(station);
+        if (station && !showDetail) return false;
+        if (rows.includes(c)) c.y = slots[i++];
+        return true;
+      });
+      if (rows.length && !i)
+        n.items.push({
+          x: 38,
+          y: slots[0],
+          w: 580,
+          h: 50,
+          style: 130,
+          text: "Không có cảnh báo hiện hành.",
+        });
+    }
+    if (!n.text) continue;
+    if (n.text.match(/^(Cảnh báo hiện hành|Active alarms) \(3\)$/))
+      n.text = n.text.replace("(3)", "(" + active.length + ")");
+    if (events?.["04"]?.clearedAt) {
+      if (n.text.includes("5/6")) n.text = n.text.replace("5/6", "6/6");
+      if (n.text.includes("Trạm 04 mất kết nối PLC"))
+        n.text = "Trạm 04 đã có tín hiệu trở lại.";
+    }
+    if (/^[▲◆■]/.test(n.text)) {
+      n.text = n.text
+        .replace("1 critical", Number(active.includes("03")) + " critical")
+        .replace("1 high", Number(active.includes("05")) + " high")
+        .replace("1 medium", Number(active.includes("04")) + " medium")
+        .replace("1 khẩn cấp", Number(active.includes("03")) + " khẩn cấp")
+        .replace("1 cao", Number(active.includes("05")) + " cao")
+        .replace("1 trung bình", Number(active.includes("04")) + " trung bình");
+    }
+    if (n.name === "Giá trị" || n.name === "Mô tả đầy đủ") continue;
+    n.text = n.text
+      .replace(/^3 cảnh báo hiện hành/, active.length + " cảnh báo hiện hành")
+      .replace(/^\d chưa nhận$/, pending + " chưa nhận")
+      .replace(/^\d unacknowledged/, pending + " unacknowledged");
+    if (n.text.includes("13/12/2026") || n.text.includes("03:02:")) continue;
+    const time = n.text.match(/(03:02|02:56|02:59)(?!:)/)?.[1];
+    if (time) {
+      const event =
+        events?.[time === "03:02" ? "03" : time === "02:56" ? "05" : "04"];
+      n.text = n.text.replace(
+        time,
+        event ? clock(event.occurredAt).slice(0, 5) : "Chưa xác định",
+      );
+    }
+  }
+}
 const textNodes = (n: Item) =>
   n.items?.filter((x) => x.text !== undefined) ?? [];
 function fill(row: Item, values: string[]) {
@@ -161,6 +265,17 @@ function receipts(n: Item, d: Values, s: Shared) {
         return row;
       }),
     ].map((c, i) => ({ ...c, y: i * 110 }));
+    if (!s.received.length)
+      n.items = [
+        {
+          x: 36,
+          y: 36,
+          w: 1500,
+          h: 50,
+          text: "Chưa có phiếu đã nhận. Kiểm tra phiếu đang chờ tại Bàn giao hiện tại.",
+          style: 130,
+        },
+      ];
   }
   if (n.name === "Phiếu đã lưu") {
     const r = s.received.find((x) => x.id === d.receipt) ?? s.received[0];
@@ -197,9 +312,9 @@ function receipts(n: Item, d: Values, s: Shared) {
             name: "Vùng cuộn / Nội dung",
             items: (lines.length ? lines : ["Không có"]).map((text, i) => ({
               x: 0,
-              y: i * 52,
+              y: i * 98,
               w: 554,
-              h: 48,
+              h: 94,
               text,
               style: 130,
             })),
@@ -338,11 +453,14 @@ export function project(
           c.text = 3 - overview.acknowledged.length + " chưa nhận";
       }
     }
+    alarmView(root, overview.alarmEvents, overview.acknowledged);
     return root;
   }
   const model = id === 9 ? stationView(source, id, d) : source;
   const root = model === source ? structuredClone(source) : model;
   const right = root.w === 3840 ? root.items![1] : root;
+  if ([18, 78].includes(id) && !d.createStation)
+    d = { ...d, createStation: id === 78 ? "03" : "05" };
   const code =
     stations[id] || (id === 9 ? d["9Trạm"]?.slice(-2) : d.station) || "03";
   if (id === 9 && diagram?.name === "Sơ đồ và số đo / Trạm " + code) {
@@ -352,6 +470,9 @@ export function project(
     if (slot)
       Object.assign(slot, structuredClone(diagram), { x: slot.x, y: slot.y });
   }
+  const count = Object.keys(alarmNames).filter(
+    (k) => !s.alarmEvents?.[k]?.clearedAt,
+  ).length;
   const open = s.tickets.filter((t) => t.status !== "Đã xử lý");
   for (const n of flatten(root)) {
     equipment(n, s, code, d.role);
@@ -509,10 +630,7 @@ export function project(
       if (c.text === "Chưa có việc cần bàn giao." && d.shiftStatus === "none") {
         c.text = s.pendingShift
           ? "Có phiếu đang chờ nhận"
-          : (s.openCount || 0) +
-            " việc mở · " +
-            Object.keys(alarmNames).length +
-            " cảnh báo";
+          : (s.openCount || 0) + " việc mở · " + count + " cảnh báo";
         c.w = 450;
       }
       if (c.text === "Chưa có việc cần bàn giao." && d.shiftStatus !== "none") {
@@ -543,7 +661,8 @@ export function project(
         c.text?.match(/^3 cảnh báo.*sự cố$/)
       )
         c.text =
-          "3 cảnh báo   ·   " +
+          count +
+          " cảnh báo   ·   " +
           (open.length + (s.outstanding?.length || 0)) +
           " việc mở";
       if (c.text === "Nghi nhiễu (0)")
@@ -565,7 +684,7 @@ export function project(
       n.items.push(
         ...open.map((t, i) => {
           const row = structuredClone(example);
-          row.y = 480 + i * 130;
+          row.y = 90 + count * 130 + i * 130;
           row.name = "ticket:" + t.id;
           const texts = textNodes(row);
           if (texts[0]) {
@@ -591,13 +710,16 @@ export function project(
       );
       for (const line of s.outstanding || []) {
         const row = structuredClone(example);
-        row.y = 480 + (n.items.length - 4) * 130;
+        row.y = 90 + count * 130 + (n.items.length - 4) * 130;
         row.name = "work:" + line.split(" ")[0];
         const parts = line.split(" · "),
           cells = textNodes(row);
         cells[0].text = parts.slice(0, 2).join(" · ");
         cells[0].w = 590;
-        cells[1].text = parts.slice(2).join(" · ");
+        cells[1].text =
+          parts.slice(3, 5).join(" · ") +
+          (parts[5]?.includes("Chưa phân công") ? " · Chưa phân công" : "");
+        cells[1].h = 54;
         cells[1].w = 596;
         n.items.push(row);
       }
@@ -681,10 +803,18 @@ export function project(
         n.text = "4.     Kiểm tra việc mở tại trạm và ghi chú khi bàn giao.";
     }
     if ([18, 78].includes(id) && d.createStation) {
-      if (n.text === "Áp suất cao")
-        n.text = d.createCommand
-          ? "Lệnh chưa xác minh"
-          : alarmNames[d.createStation] || "Ghi nhận tại trạm";
+      const unlinked =
+        !d.createCommand &&
+        (d.createAlarm === "" || s.alarmEvents?.[d.createStation]?.clearedAt);
+      if (n.text === "Cảnh báo nguồn" && (unlinked || d.createCommand))
+        n.text = d.createCommand ? "Lệnh nguồn" : "Ghi nhận tại trạm";
+      if (n.text === "Áp suất cao" || n.text === "Mực nước cao")
+        n.text = unlinked
+          ? "Không gắn cảnh báo"
+          : d.createCommand
+            ? "Lệnh chưa xác minh"
+            : alarmNames[d.createStation] || "Ghi nhận tại trạm";
+      if (unlinked && ["6,2 bar", "2,8 m"].includes(n.text)) n.text = "—";
       if (
         (n.text === "6,2 bar" && d.createStation !== "03") ||
         (n.text === "6,2 bar" && d.createCommand)
@@ -693,11 +823,15 @@ export function project(
         n.w = 360;
       }
       if (n.text.includes("13/12/2026") && n.text.includes("·")) {
-        const at =
-          (d.createCommand &&
-            s.logs.find((e) => e.ref === d.createCommand)?.at) ||
-          s.started;
-        n.text = clock(at).slice(0, 5) + " · " + today(at);
+        const source = s.alarmEvents?.[d.createStation];
+        const at = d.createCommand
+          ? s.logs.find((e) => e.ref === d.createCommand)?.at
+          : source && !source.clearedAt && d.createAlarm !== ""
+            ? source.occurredAt
+            : undefined;
+        n.text = at
+          ? clock(at).slice(0, 5) + " · " + today(at)
+          : "Chưa xác định";
       }
     }
 
@@ -777,6 +911,159 @@ export function project(
                 ? "PLC trạm"
                 : "Bơm " + (d.createPump || "02")),
       );
+  }
+  alarmView(root, s.alarmEvents, Object.keys(s.ack));
+  for (const item of flatten(right)) {
+    if (
+      s.alarmEvents?.[code]?.clearedAt &&
+      [2, 3, 6, 7, 81, 83, 84].includes(id)
+    ) {
+      if (item.name?.startsWith("→ack")) {
+        item.name = "Đã tiếp nhận";
+        for (const t of textNodes(item)) t.text = "Đã kết thúc";
+      }
+      if (item.text === "6,2 bar" && code === "03") item.text = "4,1 bar";
+      if (item.text === "2,8 m" && code === "05") item.text = "2,4 m";
+      if (
+        item.text?.includes("Cảnh báo vẫn") ||
+        item.text?.includes("Cảnh báo còn hiệu lực") ||
+        item.text?.includes("Áp suất cao") ||
+        item.text?.includes("Mực nước cao")
+      )
+        item.text = "Đã trở lại bình thường";
+    }
+  }
+  const workspace = right.items?.find((x) => x.name === "02 / Thao tác");
+  const chosen = s.tickets.find((x) => x.id === s.active);
+  if (workspace?.items) {
+    const actions: string[] = [];
+    if ([17, 19, 20, 74, 75, 76, 77].includes(id) && chosen && !d.caseBlocked) {
+      actions.push("Lịch sử hồ sơ");
+      if (chosen.status !== "Đã xử lý") {
+        if (d.take) actions.push("Nhận việc");
+        if (d.supervise) actions.push("Chuyển cấp", "Đổi người xử lý");
+      }
+    }
+    if (d.role === "lead") actions.push("Trưởng ca trực");
+    if (id === 26) actions.push("Số liệu hệ thống cũ");
+    actions.forEach((value, i) =>
+      workspace.items!.push({
+        x: 800 + i * 266,
+        y: 979,
+        w: 258,
+        h: 36,
+        text: value,
+        style: 130,
+        name:
+          value === "Đổi người xử lý" && !chosen?.assignee
+            ? "caseDisabled"
+            : "caseAction:" + value,
+      }),
+    );
+    if (id === 8) {
+      workspace.items = workspace.items.filter(
+        (n) =>
+          n.y !== 836 &&
+          !(n.name === "Divider" && n.x === 958) &&
+          !flatten(n).some((x) => x.text === "Tình hình ca trực"),
+      );
+      for (const n of workspace.items) {
+        if (n.y === 278 && n.x === 40) n.w = 1840;
+      }
+      workspace.items.push(
+        {
+          x: 990,
+          y: 312,
+          w: 810,
+          h: 42,
+          text: "Quy trình và đầu mối",
+          style: 251,
+        },
+        {
+          x: 990,
+          y: 380,
+          w: 810,
+          h: 42,
+          style: 130,
+          text: "Chưa có quy trình được duyệt · Đầu mối chưa xác minh.",
+        },
+        {
+          x: 990,
+          y: 438,
+          w: 810,
+          h: 48,
+          style: 130,
+          text: "Liên hệ trưởng ca trực qua kênh đã xác minh trước khi thao tác.",
+        },
+        {
+          x: 990,
+          y: 530,
+          w: 270,
+          h: 48,
+          style: 130,
+          text: "Danh sách cảnh báo",
+          name: "→5 | Danh sách cảnh báo",
+        },
+        {
+          x: 1300,
+          y: 530,
+          w: 240,
+          h: 48,
+          style: 130,
+          text: "Xem 6 trạm",
+          name: "→1 | Xem 6 trạm",
+        },
+      );
+    }
+  }
+  for (const node of flatten(right)) {
+    if (
+      node.name === "Trạng thái hồ sơ" ||
+      ["Chờ tiếp nhận", "Đang xử lý", "Đã xử lý"].includes(node.name || "")
+    ) {
+      const badge = node.items?.find((x) => x.text);
+      const status = node.w === 220 ? chosen?.status : badge?.text;
+      if (badge && status) {
+        const index = ["Chờ tiếp nhận", "Đang xử lý", "Đã xử lý"].indexOf(
+          status,
+        );
+        if (index >= 0) {
+          node.name = "Trạng thái hồ sơ";
+          node.style = [305, 308, 316][index];
+          badge.text = status;
+          badge.name = "status" + index;
+          badge.x = 0;
+          badge.w = node.w;
+          badge.style = [306, 309, 317][index];
+        }
+      }
+    }
+    if (node.name?.startsWith("Tiến trình /")) {
+      if (
+        id === 76 &&
+        s.tickets.find((x) => x.id === s.active)?.status === "Chờ tiếp nhận"
+      )
+        Object.assign(node, structuredClone(progress[0]));
+      if (id === 13 && d.reqWaiting)
+        Object.assign(node, structuredClone(progress[1]));
+    }
+    if (d.caseBlocked && node.name === "Chi tiết hồ sơ") {
+      node.items = [
+        { x: 46, y: 58, w: 1000, h: 45, style: 130, text: d.caseBlocked },
+      ];
+    }
+    if (d.caseBlocked && node.name?.startsWith("Tiến trình /")) node.items = [];
+    if (node.name === "Xóa bộ lọc" && node.w === 162) {
+      node.x += 26;
+      node.w = 136;
+      node.y += 4;
+      node.h = 40;
+      for (const ch of node.items ?? []) {
+        ch.w = 136;
+        ch.x = 0;
+        ch.y = (40 - ch.h) / 2;
+      }
+    }
   }
   return root;
 }

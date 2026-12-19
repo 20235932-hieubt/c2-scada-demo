@@ -124,6 +124,14 @@ function Layer({
   if (node.text !== undefined)
     return (
       <div
+        data-layer={
+          node.name?.match(
+            /^(case|status|→[15] \| (Danh sách cảnh báo|Xem 6 trạm))/,
+          )
+            ? node.name
+            : undefined
+        }
+        aria-disabled={node.name === "caseDisabled" || undefined}
         title={node.name === "Giá trị" ? node.text : undefined}
         className={className}
         style={style}
@@ -301,7 +309,9 @@ export default function App() {
       active = false;
     };
   }, [code]);
-  const scene = source && project(source,id,ops.data,ops.shared,diagram,ops.jobs,ops.overview);
+  const scene =
+    source &&
+    project(source, id, ops.data, ops.shared, diagram, ops.jobs, ops.overview);
 
   useEffect(() => {
     if (id === 25 && source)
@@ -325,6 +335,7 @@ export default function App() {
     <main
       ref={stage}
       aria-busy={pending}
+      data-dark={ops.data.dark || undefined}
       data-display={display}
       data-paired={shown.length === 2}
       className={css.stage}

@@ -36,6 +36,7 @@ import {
   type EventRow,
   titles,
   alarmNames,
+  scenarios,
   pumpKey,
 } from "../../src/records.ts";
 type Fields = Record<string, string>;
@@ -64,6 +65,90 @@ export class Ledger {
   shift = new Shift();
   data = empty();
   private jobs: Work[] = [];
+  private simulation?: Shared["simulation"];
+  private before?: { data: Shared; shift: Shift; jobs: Work[] };
+  enableSimulation(code: string) {
+    if (
+      !this.path &&
+      process.env.C2_TEST === "1" &&
+      !process.env.VERCEL &&
+      !process.env.RENDER &&
+      code === process.env.C2_SIMULATION &&
+      /^[a-zA-Z0-9_-]{1,32}$/.test(code)
+    )
+      this.simulation = { code };
+  }
+  simulate(p: Profile, f: Fields) {
+    const sim = this.simulation;
+    if (
+      !sim ||
+      p.role !== "lead" ||
+      p.user !== this.data.duty?.current ||
+      f.code !== sim.code
+    )
+      return "Không có quyền mô phỏng.";
+    const now = Date.now(),
+      version = this.data.version;
+    if (this.jobs.some((j) => j.due)) return "Chờ lệnh PLC mô phỏng hoàn tất.";
+    const restore = f.scenario === "restore";
+    if (restore) {
+      if (!this.before || !sim.run || sim.run !== f.run)
+        return "Ca thử đã thay đổi.";
+      const { data, shift, jobs } = this.before;
+      this.data = data;
+      this.shift = shift;
+      this.jobs = jobs;
+      this.before = undefined;
+      this.simulation = { code: sim.code };
+    } else {
+      if (sim.scenario || !Object.hasOwn(scenarios, f.scenario))
+        return "Kiểm tra kịch bản đang chạy.";
+      const scenario = f.scenario as keyof typeof scenarios;
+      this.before = structuredClone(this.snapshot());
+      this.before.shift = Object.assign(new Shift(), this.before.shift);
+      this.simulation = { code: sim.code, scenario, run: String(version + 1) };
+      const d = this.data;
+      for (const station of scenario === "pair" ? ["04", "05"] : [scenario]) {
+        const source = d.alarmEvents?.[station];
+        if (!source) continue;
+        const alarmId = "AL-" + station + "-" + now + "-" + version;
+        Object.assign(source, { id: alarmId, occurredAt: now });
+        delete source.clearedAt;
+        delete d.ack[station];
+        if (scenario === "pair") {
+          d.active = this.nextId();
+          d.tickets.unshift({
+            id: d.active,
+            owner: p.name,
+            station,
+            device: source.device,
+            alarmId,
+            occurredAt: now,
+            at: now,
+            description: alarmNames[station],
+            supervisor: p.user,
+            status: statuses.new,
+            worker: "",
+            lead: "",
+            result: "",
+            revision: 1,
+          });
+        }
+      }
+    }
+    this.workFocus = new WeakMap();
+    this.focus = new WeakMap();
+    this.data.version = version;
+    this.log({
+      at: now,
+      actor: p.name,
+      station: "",
+      action: restore ? "Khôi phục ca thử" : "Chạy mô phỏng",
+      ref: sim.code,
+      detail: scenarios[(sim.scenario || this.simulation?.scenario)!],
+      result: restore ? "Đã khôi phục" : "Đang mô phỏng",
+    });
+  }
   private workFocus = new WeakMap<Profile, Focus>();
   private tickets(p: Profile) {
     const list = this.data.tickets;
@@ -161,8 +246,27 @@ export class Ledger {
       this.shift.reporter = "";
       this.shift.reviewer = "";
     } else {
+      const start = this.data.started;
+      this.data.alarmEvents = Object.fromEntries(
+        [
+          ["03", "Bơm 02"],
+          ["04", "PLC trạm"],
+          ["05", "Cảm biến mức"],
+        ].map(([station, device], i) => [
+          station,
+          {
+            station,
+            device,
+            id: "AL-" + station + "-" + start,
+            occurredAt: start - [60000, 240000, 8 * 3600000 + 60000][i],
+          },
+        ]),
+      );
       this.data.tickets.push({
         id: "INC-103",
+        alarmId: this.data.alarmEvents["03"].id,
+        occurredAt: this.data.alarmEvents["03"].occurredAt,
+        device: "Bơm 02",
         station: "03",
         owner: "Cường",
         description: "Áp suất Bơm 02 tăng lên 6,2 bar. Kiểm tra tại trạm.",
@@ -174,6 +278,9 @@ export class Ledger {
       });
       this.data.tickets.push({
         id: "INC-102",
+        alarmId: this.data.alarmEvents["05"].id,
+        occurredAt: this.data.alarmEvents["05"].occurredAt,
+        device: "Cảm biến mức",
         station: "05",
         owner: "Vân",
         description: "Mực nước cao",
@@ -273,6 +380,7 @@ export class Ledger {
       unverified: this.unknownDevices(),
       pending: this.jobs.filter((j) => j.due).map(device),
       acknowledged: Object.keys(this.data.ack),
+      alarmEvents: this.data.alarmEvents,
     };
   }
   private openWork() {
@@ -285,33 +393,49 @@ export class Ledger {
             this.data.unverified?.includes(device(j))),
       )
       .map((j) => {
-        const f = j.state.fields;
-        if (j.kind === "review")
-          return (
-            j.id +
-            " · Trạm " +
-            f.revStation +
-            " · " +
-            (j.state.review === "sent" ? "Chờ kỹ sư" : "Chờ trưởng ca") +
-            " · " +
-            f.revBy
-          );
-        return (
-          j.id +
-          " · Trạm " +
-          f.reqStation +
-          " · Bơm " +
-          f.reqPump +
-          " · " +
-          (j.response === "timeout"
-            ? "Chưa xác minh " + f.reqCmd
-            : j.response === "pending"
-              ? "Chờ PLC"
-              : j.state.request === "waiting"
-                ? "Chờ duyệt"
-                : "Chờ xác nhận")
-        );
+        const f = j.state.fields,
+          review = j.kind === "review",
+          pending = review
+            ? j.state.review === "sent"
+            : j.state.request === "waiting";
+        return {
+          id: j.id,
+          station: review ? f.revStation : f.reqStation,
+          device: review ? "Rà soát" : "Bơm " + f.reqPump,
+          sender: review ? f.revBy : f.reqOwner,
+          recipient: review ? f.revLead || "" : f.reqApprover,
+          waiting: review
+            ? pending
+              ? "Chờ kỹ sư"
+              : "Chờ trưởng ca " + f.revLead
+            : j.response === "timeout"
+              ? "Chưa xác minh " + f.reqCmd
+              : j.response === "pending"
+                ? "Chờ PLC"
+                : pending
+                  ? "Chờ " + f.reqApprover + " duyệt"
+                  : "Chờ xác nhận",
+          worker: review
+            ? pending
+              ? "Chưa phân công"
+              : f.revLead
+            : pending
+              ? f.reqApprover
+              : f.reqOwner,
+        };
       });
+  }
+  private workLines() {
+    return this.openWork().map((j) =>
+      [
+        j.id,
+        "Trạm " + j.station,
+        j.device,
+        j.waiting,
+        "Người gửi: " + j.sender,
+        "Người xử lý: " + j.worker,
+      ].join(" · "),
+    );
   }
   inbox(p: Profile) {
     this.tick();
@@ -357,7 +481,7 @@ export class Ledger {
     const canSupervise = !!ticket && (ticket.supervisor || "thanh") === p.user;
     const operator = p.role === "operator";
     const tickets = this.tickets(p);
-    const outstanding = this.openWork();
+    const outstanding = this.workLines();
 
     const involved = new Set(
       this.jobs
@@ -379,6 +503,19 @@ export class Ledger {
       jobs: list.map((j) => summarize(j, p)),
       shared: {
         ...this.data,
+        simulation: this.simulation,
+        decisions:
+          p.role === "lead"
+            ? this.jobs
+                .filter(
+                  (j) =>
+                    j.kind === "request" &&
+                    j.state.approver === p.user &&
+                    j.state.request !== "waiting",
+                )
+                .map((j) => summarize(j, p))
+                .reverse()
+            : [],
         active: ticket?.id || "",
         unverified: this.unknownDevices(),
         tickets,
@@ -394,9 +531,14 @@ export class Ledger {
           ),
         received: operator
           ? this.data.received.filter(
-              (r) => r.sender === p.name || r.recipient === p.name,
+              (r) =>
+                (r.senderId ? r.senderId === p.user : r.sender === p.name) ||
+                (r.recipientId
+                  ? r.recipientId === p.user
+                  : r.recipient === p.name),
             )
           : [],
+        workItems: operator ? this.openWork() : [],
         outstanding: operator ? outstanding : [],
         openCount:
           outstanding.length +
@@ -423,6 +565,11 @@ export class Ledger {
   }
   apply(p: Profile, a: string, to: string, f: Fields, mode = "confirmed") {
     this.tick();
+    if (
+      this.simulation?.scenario === "timeout" ||
+      this.simulation?.scenario === "rejected"
+    )
+      mode = this.simulation.scenario;
     if (!allowed(p.role, a)) return "Không có quyền thực hiện thao tác này.";
     const focus = this.workFocus.get(p) || {};
     if (a === "selectWork") {
@@ -460,6 +607,14 @@ export class Ledger {
         return "Trạm không hợp lệ.";
       if (!["01", "02"].includes(pump)) return "Bơm không hợp lệ.";
       const duty = d.duty!;
+      if (["create", "request", "inspect"].includes(a)) {
+        if (!duty.current) return "Chưa có trưởng ca trực. Liên hệ quản lý ca.";
+        if (
+          f.dutyRevision !== undefined &&
+          f.dutyRevision !== String(duty.revision)
+        )
+          return "Đã đổi trưởng ca. Kiểm tra lại người nhận trước khi gửi.";
+      }
       if (["offerDuty", "cancelDuty", "acceptDuty"].includes(a)) {
         if (f.dutyRevision !== String(duty.revision))
           return "Lịch trực đã thay đổi. Mở lại thông tin ca.";
@@ -656,9 +811,14 @@ export class Ledger {
       }
       if (a === "ack") {
         station = station || "03";
-        if (!alarmNames[station] || d.ack[station])
+        if (
+          !alarmNames[station] ||
+          d.alarmEvents?.[station]?.clearedAt ||
+          d.ack[station]
+        )
           return "Cảnh báo đã được tiếp nhận hoặc không tồn tại.";
         d.ack[station] = { by: p.name, at: now };
+        if (d.alarmEvents?.[station]) ref = d.alarmEvents[station].id;
         detail = alarmNames[station];
         result = "Đã nhận";
       }
@@ -809,7 +969,7 @@ export class Ledger {
         d.active = this.nextId();
         const ticket: Ticket = {
           id: d.active,
-          supervisor: p.role === "lead" ? p.user : duty.current,
+          supervisor: duty.current,
           device: f.command
             ? "Bơm " + pump
             : station === "05"
@@ -838,6 +998,14 @@ export class Ledger {
           if (!j || d.tickets.some((t) => t.command === f.command))
             return "Lệnh không hợp lệ hoặc đã có sự cố liên kết.";
           ticket.command = f.command;
+          ticket.occurredAt = d.logs.find((e) => e.ref === f.command)?.at;
+        } else if (f.alarmId) {
+          const alarm = d.alarmEvents?.[station];
+          if (!alarm || alarm.clearedAt || alarm.id !== f.alarmId)
+            return "Cảnh báo nguồn đã thay đổi. Mở lại chi tiết.";
+          ticket.alarmId = alarm.id;
+          ticket.occurredAt = alarm.occurredAt;
+          ticket.device = alarm.device;
         }
         d.tickets.unshift(ticket);
       }
@@ -871,25 +1039,53 @@ export class Ledger {
         ref = ticket.id;
         station = ticket.station;
         result = ticket.status;
+        const source = d.alarmEvents?.[station];
+        if (
+          a === "finish" &&
+          ticket.verifiedBy &&
+          source &&
+          !source.clearedAt &&
+          ticket.alarmId === source.id &&
+          !d.tickets.some(
+            (other) =>
+              other.alarmId === source.id && other.status !== statuses.done,
+          )
+        ) {
+          source.clearedAt = now;
+          this.log({
+            at: now,
+            actor: p.name,
+            station,
+            action: "Tín hiệu mô phỏng trở lại bình thường",
+            ref: source.id,
+            result: "Đã khắc phục",
+            detail: ticket.id + " · " + source.device,
+          });
+        }
         detail =
           a === "finish"
             ? ticket.result + " · Nguồn: " + ticket.source
             : a === "assign"
               ? ticket.worker
               : ticket.result || ticket.description;
+        if (a === "create" && (ticket.alarmId || ticket.command))
+          detail +=
+            " · " + (ticket.alarmId || ticket.command) + " · " + ticket.device;
       }
       if (a === "receive") {
         ref = x.shiftId;
         d.onShift = p.name;
-        const alarm = Object.entries(alarmNames).map(
-          ([code, name]) =>
-            "Trạm " +
-            code +
-            " · " +
-            name +
-            " · " +
-            (d.ack[code] ? "Đã nhận bởi " + d.ack[code].by : "Chưa nhận"),
-        );
+        const alarm = Object.entries(alarmNames)
+          .filter(([code]) => !d.alarmEvents?.[code]?.clearedAt)
+          .map(
+            ([code, name]) =>
+              "Trạm " +
+              code +
+              " · " +
+              name +
+              " · " +
+              (d.ack[code] ? "Đã nhận bởi " + d.ack[code].by : "Chưa nhận"),
+          );
         const open = d.tickets
           .filter((t) => t.status !== statuses.done)
           .map((t) =>
@@ -907,11 +1103,13 @@ export class Ledger {
           );
         d.received.unshift({
           id: ref,
+          senderId: s.sender,
+          recipientId: p.user,
           sender: x.shiftFrom,
           recipient: p.name,
           note: x.shiftNote,
           at: now,
-          open: [...open, ...this.openWork()],
+          open: [...open, ...this.workLines()],
           alarms: alarm,
         });
       }
@@ -943,12 +1141,16 @@ export class Ledger {
 }
 let local: Ledger | undefined;
 export function localLedger() {
-  return (local ??= new Ledger(
+  if (local) return local;
+  local = new Ledger(
     process.env.VERCEL ||
       process.env.C2_TEST === "1" ||
       process.env.VITEST ||
       process.argv.includes("build")
       ? ""
       : resolve(process.env.C2_DATA_DIR || ".c2", "operations.json"),
-  ));
+  );
+  if (process.env.C2_SIMULATION)
+    local.enableSimulation(process.env.C2_SIMULATION);
+  return local;
 }

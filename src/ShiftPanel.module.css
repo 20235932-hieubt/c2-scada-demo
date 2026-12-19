@@ -4,9 +4,9 @@
   max-height: 88dvh;
   overflow: auto;
   padding: 26px 30px;
-  background: #f2f3f4;
-  color: #242729;
-  border: 1px solid #a8adb1;
+  background: var(--cf2f3f4);
+  color: var(--c242729);
+  border: 1px solid var(--ca8adb1);
   border-radius: 6px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -34,8 +34,8 @@
 .panel button {
   font: inherit;
   border-radius: 4px;
-  background: white;
-  border: 1px solid #a8adb1;
+  background: var(--cffffff);
+  border: 1px solid var(--ca8adb1);
   padding: 8px 12px;
   min-width: 0;
   text-align: left;
@@ -53,12 +53,12 @@
   flex-wrap: wrap;
 }
 .panel button[type="submit"] {
-  background: #245d83;
+  background: var(--button-bg, #245d83);
   color: white;
-  border-color: #245d83;
+  border-color: var(--c245d83);
 }
 .panel button:hover {
-  outline: 2px solid #245d83;
+  outline: 2px solid var(--c245d83);
 }
 .panel section {
   padding-top: 12px;

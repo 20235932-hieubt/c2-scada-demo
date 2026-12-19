@@ -38,6 +38,90 @@ for (const [id, steps] of Object.entries({
 
   17: ["Tiếp nhận và phân công", "Xác nhận hoàn thành"],
 })) {
+  if (id === "17")
+    test("paired windows keep navigation, identity and alarm state in sync", async ({
+      page,
+    }) => {
+      test.setTimeout(60000);
+      const errors: string[] = [];
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await page.goto("/#/dual");
+      const opened = page.waitForEvent("popup");
+      await page.getByRole("button", { name: "Mở hai màn hình" }).click();
+      const monitor = await opened;
+      await monitor.setViewportSize({ width: 1920, height: 1080 });
+      for (const p of [page, monitor])
+        p.on("pageerror", (e) => errors.push(e.message));
+      const panel = page.locator("main"),
+        board = monitor.locator("main");
+      await expect(page).toHaveURL(/workspace$/);
+      await expect(monitor).toHaveURL(/monitor$/);
+      await expect(board).toHaveAttribute("data-screen", /^25/);
+      await expect(monitor.locator("input")).toHaveCount(0);
+      await page.getByLabel("Tài khoản").fill("cuong");
+      await page.getByLabel("Mật khẩu").fill("demo");
+      await page.getByLabel("Mật khẩu").press("Enter");
+      for (const p of [page, monitor]) {
+        await expect(p.locator("main")).toHaveAttribute("data-screen", /^01/);
+        await expect(p.locator("section")).toHaveCount(1);
+        expect(await p.locator("section").boundingBox()).toMatchObject({
+          width: 1920,
+          height: 1080,
+        });
+      }
+      await monitor.locator('[data-layer^="→s2 | C2"]').click();
+      await expect(page.getByText("Trạm 02", { exact: true })).toBeVisible();
+      await monitor.locator('[data-layer^="→s3 | C2"]').click();
+      await expect(panel).toHaveAttribute("data-screen", /^02/);
+      await monitor.locator('[data-layer^="→a3 | C2"]').click();
+      const alarms = await (await page.request.get("/api/overview")).json();
+      if (!alarms.acknowledged.includes("03")) {
+        await expect(panel).toHaveAttribute("data-screen", /^06/);
+        await page
+          .getByRole("button", { name: "Tiếp nhận", exact: true })
+          .last()
+          .click();
+      }
+      await expect(panel).toHaveAttribute("data-screen", /^07/);
+      await expect(
+        page.getByRole("button", { name: "Tiếp nhận", exact: true }),
+      ).toHaveCount(0);
+      expect(await action(page, "ack")).toBe(409);
+      await expect(board).toHaveAttribute("data-screen", /^07/);
+      await expect(
+        monitor.getByText("2 chưa nhận", { exact: true }).first(),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Dùng nền tối" }).click();
+      await expect(board).toHaveAttribute("data-screen", /^07/);
+      await expect(monitor.locator('[data-dark="yes"]')).toBeVisible();
+      await page.getByRole("button", { name: "English" }).click();
+      await expect(board).toHaveAttribute("data-screen", /^28/);
+      await monitor.reload();
+      await expect(board).toHaveAttribute("data-screen", /^28/);
+      await page.getByRole("button", { name: "Tiếng Việt" }).click();
+      await page
+        .getByRole("button", { name: "Nhật ký", exact: true })
+        .last()
+        .click();
+      await page.locator('[data-layer="Người thực hiện"]').click();
+      await expect(panel).toHaveAttribute("data-screen", /^Mở/);
+      await expect(monitor.locator('[data-layer^="→s3 | C2"]')).toBeVisible();
+      await monitor.locator('[data-layer^="→s4 | C2"]').click();
+      await expect(panel).toHaveAttribute("data-screen", /^03/);
+      await page.getByRole("button", { name: /Cường.*Vận hành/ }).click();
+      await page.getByRole("button", { name: "Đăng xuất" }).click();
+      await expect(board).toHaveAttribute("data-screen", /^25/);
+      await expect(panel).toHaveAttribute("data-screen", /^25/);
+      await page.getByLabel("Tài khoản").fill("dung");
+      await page.getByLabel("Mật khẩu").fill("demo");
+      await page.getByLabel("Mật khẩu").press("Enter");
+      await expect(board).toHaveAttribute("data-screen", /^26/);
+      await expect(
+        page.getByRole("button", { name: /Dung.*Quản lý/ }),
+      ).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+
   test("flow " + id, async ({ page }) => {
     await sign(page, id === "17" ? "thanh" : "cuong");
     await page.goto("/#/" + id);
@@ -447,88 +531,6 @@ test("login in another tab never substitutes identity", async ({
   await expect(page.getByLabel("Tài khoản")).toBeVisible();
 });
 
-test("paired windows keep navigation, identity and alarm state in sync", async ({
-  page,
-}) => {
-  test.setTimeout(60000);
-  const errors: string[] = [];
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto("/#/dual");
-  const opened = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Mở hai màn hình" }).click();
-  const monitor = await opened;
-  await monitor.setViewportSize({ width: 1920, height: 1080 });
-  for (const p of [page, monitor])
-    p.on("pageerror", (e) => errors.push(e.message));
-  const panel = page.locator("main"),
-    board = monitor.locator("main");
-  await expect(page).toHaveURL(/workspace$/);
-  await expect(monitor).toHaveURL(/monitor$/);
-  await expect(board).toHaveAttribute("data-screen", /^25/);
-  await expect(monitor.locator("input")).toHaveCount(0);
-  await page.getByLabel("Tài khoản").fill("cuong");
-  await page.getByLabel("Mật khẩu").fill("demo");
-  await page.getByLabel("Mật khẩu").press("Enter");
-  for (const p of [page, monitor]) {
-    await expect(p.locator("main")).toHaveAttribute("data-screen", /^01/);
-    await expect(p.locator("section")).toHaveCount(1);
-    expect(await p.locator("section").boundingBox()).toMatchObject({
-      width: 1920,
-      height: 1080,
-    });
-  }
-  await monitor.locator('[data-layer^="→s2 | C2"]').click();
-  await expect(page.getByText("Trạm 02", { exact: true })).toBeVisible();
-  await monitor.locator('[data-layer^="→s3 | C2"]').click();
-  await expect(panel).toHaveAttribute("data-screen", /^02/);
-  await monitor.locator('[data-layer^="→a3 | C2"]').click();
-  const alarms = await (await page.request.get("/api/overview")).json();
-  if (!alarms.acknowledged.includes("03")) {
-    await expect(panel).toHaveAttribute("data-screen", /^06/);
-    await page
-      .getByRole("button", { name: "Tiếp nhận", exact: true })
-      .last()
-      .click();
-  }
-  await expect(panel).toHaveAttribute("data-screen", /^07/);
-  await expect(
-    page.getByRole("button", { name: "Tiếp nhận", exact: true }),
-  ).toHaveCount(0);
-  expect(await action(page, "ack")).toBe(409);
-  await expect(board).toHaveAttribute("data-screen", /^07/);
-  await expect(
-    monitor.getByText("2 chưa nhận", { exact: true }).first(),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Dùng nền tối" }).click();
-  await expect(board).toHaveAttribute("data-screen", /^27/);
-  await page.getByRole("button", { name: "English" }).click();
-  await expect(board).toHaveAttribute("data-screen", /^28/);
-  await monitor.reload();
-  await expect(board).toHaveAttribute("data-screen", /^28/);
-  await page.getByRole("button", { name: "Tiếng Việt" }).click();
-  await page
-    .getByRole("button", { name: "Nhật ký", exact: true })
-    .last()
-    .click();
-  await page.locator('[data-layer="Người thực hiện"]').click();
-  await expect(panel).toHaveAttribute("data-screen", /^Mở/);
-  await expect(monitor.locator('[data-layer^="→s3 | C2"]')).toBeVisible();
-  await monitor.locator('[data-layer^="→s4 | C2"]').click();
-  await expect(panel).toHaveAttribute("data-screen", /^03/);
-  await page.getByRole("button", { name: /Cường.*Vận hành/ }).click();
-  await page.getByRole("button", { name: "Đăng xuất" }).click();
-  await expect(board).toHaveAttribute("data-screen", /^25/);
-  await expect(panel).toHaveAttribute("data-screen", /^25/);
-  await page.getByLabel("Tài khoản").fill("dung");
-  await page.getByLabel("Mật khẩu").fill("demo");
-  await page.getByLabel("Mật khẩu").press("Enter");
-  await expect(board).toHaveAttribute("data-screen", /^26/);
-  await expect(
-    page.getByRole("button", { name: /Dung.*Quản lý/ }),
-  ).toBeVisible();
-  expect(errors).toEqual([]);
-});
-
 test("acknowledgement at station 05 is shared and survives reload", async ({
   page,
   browser,
@@ -604,6 +606,9 @@ test("switch between filtered incidents without changing the selected case of an
   const other = await browser.newPage();
   try {
     await sign(other, "ha");
+    const initialOther = (
+      await (await other.request.get("/api/session")).json()
+    ).inbox.shared.active;
     await page.goto("/#/" + landing("lead", inbox.inbox));
     await page.locator('[data-layer="Lọc / Trạng thái"]').click();
     await page
@@ -617,7 +622,7 @@ test("switch between filtered incidents without changing the selected case of an
     expect(
       (await (await other.request.get("/api/session")).json()).inbox.shared
         .active,
-    ).toBe(inbox.inbox.shared.active);
+    ).toBe(initialOther);
     await page.reload();
     await expect(page.locator('[data-layer="Chi tiết hồ sơ"]')).toContainText(
       "INC-102",
@@ -819,10 +824,19 @@ test("station 05 review preserves evidence and replies to the reporting operator
 const clickButton = async (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true }).last().click();
 async function menuAction(p: Page, label: string) {
-  await p
-    .getByRole("button", { name: /^(Thành|Hà).*Trưởng ca/ })
-    .first()
-    .click();
+  if (
+    ![
+      "Trưởng ca trực",
+      "Đổi người xử lý",
+      "Nhận việc",
+      "Lịch sử hồ sơ",
+      "Chuyển cấp",
+    ].includes(label)
+  )
+    await p
+      .getByRole("button", { name: /^(Thành|Hà).*Trưởng ca/ })
+      .first()
+      .click();
   await clickButton(p, label);
   await expect(p.getByRole("dialog", { name: label })).toBeVisible();
 }
@@ -877,7 +891,19 @@ test("additional handover can be withdrawn only while awaiting receipt", async (
   await expect(page).toHaveURL(/21$/);
   for (const id of [5, 8]) {
     await page.goto("/#/" + id);
-    await expect(page.getByText(/việc mở · 3 cảnh báo/)).toBeVisible();
+    if (id === 5) {
+      const events = (await (await page.request.get("/api/overview")).json())
+        .alarmEvents;
+      const count = Object.values<{ clearedAt?: number }>(events).filter(
+        (e) => !e.clearedAt,
+      ).length;
+      await expect(
+        page.getByText(new RegExp("việc mở · " + count + " cảnh báo")),
+      ).toBeVisible();
+    } else
+      await expect(
+        page.getByText("Tình hình ca trực", { exact: true }),
+      ).toHaveCount(0);
     await expect(page.getByText("Chưa có việc cần bàn giao.")).toHaveCount(0);
   }
 });
@@ -927,4 +953,75 @@ test("additional supervisor accepts the shift and assigns a job without changing
     await ha.close();
     await van.close();
   }
+});
+
+test("empty filter closes the selected case and prevents stale assignment", async ({
+  page,
+}) => {
+  await sign(page, "thanh");
+  const inbox = async () =>
+    (await (await page.request.get("/api/session")).json()).inbox;
+  await page.goto("/#/" + landing("lead", await inbox()));
+  await page.locator('[data-layer="Lọc / Trạng thái"]').click();
+  await page
+    .getByRole("button", { name: "Tất cả", exact: true })
+    .last()
+    .click();
+  await page.locator('[data-layer="ticket:INC-102"]').click();
+  const panel = page.locator('[data-layer="Chi tiết hồ sơ"]');
+  await expect(panel).toContainText("INC-102");
+  const original = (await inbox()).shared.tickets;
+  await page.locator('[data-layer="Lọc / Trạm"]').click();
+  await page
+    .getByRole("button", { name: "Trạm 02", exact: true })
+    .last()
+    .click();
+  await expect(panel).toContainText("Điều chỉnh bộ lọc");
+  await expect(panel.getByRole("button")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await page.reload();
+  await expect(panel).toContainText("Điều chỉnh bộ lọc");
+  expect((await inbox()).shared.tickets).toEqual(original);
+  await page.getByRole("button", { name: "Xóa bộ lọc", exact: true }).click();
+  await expect(panel).not.toContainText("Điều chỉnh bộ lọc");
+});
+
+test("theme changes both ways without leaving the guide", async ({ page }) => {
+  await sign(page, "cuong");
+  await page.goto("/#/8");
+  await clickButton(page, "Dùng nền tối");
+  await page.reload();
+  await expect(page.locator("main")).toHaveAttribute("data-dark", "yes");
+  await clickButton(page, "Dùng nền sáng");
+  await expect(page.locator("main")).not.toHaveAttribute("data-dark", "yes");
+  await expect(page).toHaveURL(/8$/);
+});
+
+test("monitor totals and visible alarm rows agree with the active source events", async ({
+  page,
+}) => {
+  await sign(page, "cuong");
+  await page.goto("/#/5");
+  const { alarmEvents } = await (
+    await page.request.get("/api/overview")
+  ).json();
+  const active = Object.values<{ clearedAt?: number }>(alarmEvents).filter(
+    (e) => !e.clearedAt,
+  ).length;
+  const left = page.locator("section").first(),
+    right = page.locator("section").last();
+  await expect(
+    left.getByText("Cảnh báo hiện hành (" + active + ")", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    right.getByText(active + " cảnh báo hiện hành", { exact: true }),
+  ).toBeVisible();
+  for (const p of [left, right])
+    await expect(p.locator('[data-layer*="C2 / Dòng cảnh báo"]')).toHaveCount(
+      active,
+    );
+  if (alarmEvents["03"].clearedAt)
+    await expect(left.locator('[data-layer^="→s3 | C2"]')).toContainText(
+      "Không cảnh báo",
+    );
 });

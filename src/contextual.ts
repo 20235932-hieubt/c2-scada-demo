@@ -112,12 +112,10 @@ export function contextual(
         );
     if (
       t.startsWith("Thành") &&
-      profile.role === "operator" &&
       w.shared?.duty?.current === "ha"
     )
       return t.replace("Thành", "Hà");
-    if (t.startsWith("Thành") && profile.role === "lead")
-      return t.replace("Thành", profile.name);
+    if (t.startsWith("Thành") && profile.role === "lead") return t;
   }
   if ([17, 19, 20, 74, 75, 76, 77].includes(id)) {
     const ticket = w.shared?.tickets.find((e) => e.id === w.shared?.active);

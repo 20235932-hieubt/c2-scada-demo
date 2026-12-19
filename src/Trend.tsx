@@ -7,6 +7,7 @@ type Config = {
   signal: string;
   compact: boolean;
   caption?: string;
+  clearedAt?: number;
 };
 const fmt = (v: number) => String(Math.round(v * 10) / 10).replace(".", ",");
 export function Trend({
@@ -27,17 +28,21 @@ export function Trend({
   const [bar, flow, level] = readings[station] || [];
   const water = signal === "Mực nước",
     volume = signal === "Lưu lượng",
-    high = station === "03" && signal.endsWith("02");
+    high = !config.clearedAt && station === "03" && signal.endsWith("02");
   const current = Number(
     (water
-      ? level
+      ? config.clearedAt && station === "05"
+        ? "2,4"
+        : level
       : volume
         ? flow
         : high
           ? "6,2"
           : station === "03" && signal.endsWith("01")
             ? "4,3"
-            : bar
+            : config.clearedAt && station === "03"
+              ? "4,1"
+              : bar
     )?.replace(",", "."),
   );
   const [min, max] = water ? [0, 4] : volume ? [0, 150] : [2, 7],
@@ -55,7 +60,7 @@ export function Trend({
       : (high && age > 1.2 ? 4.3 : current) + offset * (volume ? 32 : 1);
   });
   // Fixed event times for the simulated station, shared across time ranges.
-  const gap = station === "05" && water;
+  const gap = station === "05" && water && !config.clearedAt;
   const missing = (i: number) =>
     gap && Math.floor(when(i) / 60000) % 10 === 5 && i < 120;
   const segments: string[][] = [[]];
@@ -64,7 +69,7 @@ export function Trend({
       if (segments.at(-1)!.length) segments.push([]);
     } else segments.at(-1)!.push(x(i) + "," + y(v));
   });
-  const color = high ? "#ad382c" : "#245d83";
+  const color = high ? "var(--cab2029)" : "var(--c245d83)";
   return (
     <svg
       style={{
@@ -144,12 +149,12 @@ export function Trend({
                       y="66"
                       width="6.3"
                       height="226"
-                      fill="#ad382c"
+                      fill="var(--cab2029)"
                       opacity=".18"
                     />
                   )}
                   <path
-                    stroke="#245d83"
+                    stroke="var(--c245d83)"
                     strokeWidth="3"
                     d={
                       "M" +

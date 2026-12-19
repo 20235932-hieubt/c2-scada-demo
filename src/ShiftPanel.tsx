@@ -121,6 +121,7 @@ export function ShiftPanel({
   const logs = shared.logs.filter(
     (l) =>
       l.ref === ticket?.id ||
+      l.ref === ticket?.alarmId ||
       l.ref === ticket?.command ||
       l.ref === ticket?.review,
   );

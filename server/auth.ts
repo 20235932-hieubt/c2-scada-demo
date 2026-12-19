@@ -184,6 +184,17 @@ export async function api(
       return send(401, null);
     if (req.url !== "/api/action") return send(404, null);
     const { action, fields, recipient: to } = command.parse(body);
+    if (action === "simulate") {
+      if (
+        cloud ||
+        profile.role !== "lead" ||
+        !process.env.C2_SIMULATION ||
+        process.env.C2_TEST !== "1"
+      )
+        return send(403, null);
+      const reason = shift.simulate(profile, fields || {});
+      return reason ? send(409, reason) : send(200, shift.inbox(profile));
+    }
     if (!allowed(profile.role, action)) return send(403, null);
     if (["request", "inspect", "assign", "handover"].includes(action) && !to)
       return send(409, "Chọn người tiếp nhận.");

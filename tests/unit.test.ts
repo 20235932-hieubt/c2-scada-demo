@@ -539,3 +539,111 @@ test("incomplete evidence keeps review open and case needs source", () => {
   expect(l.inbox(owner).shared?.openReviews).toContain("05");
   expect(l.inbox(actor("bao", "engineer")).review).toBe("sent");
 });
+
+test("a linked alarm stays active until every linked incident is verified", () => {
+  const l = new Ledger(""),
+    event = l.data.alarmEvents!["03"];
+  expect(l.apply(owner, "ack", "", { station: "03" })).toBeUndefined();
+  expect(
+    l.apply(owner, "create", "", {
+      station: "03",
+      description: "old",
+      alarmId: "stale",
+    }),
+  ).toBeTruthy();
+  expect(
+    l.apply(owner, "create", "", {
+      station: "03",
+      description: "rising",
+      alarmId: event.id,
+    }),
+  ).toBeUndefined();
+  expect(l.data.tickets[0]).toMatchObject({
+    alarmId: event.id,
+    occurredAt: event.occurredAt,
+    device: event.device,
+  });
+  for (const ticket of ["INC-103", "INC-104"]) {
+    expect(l.apply(lead, "selectTicket", "", { ticket })).toBeUndefined();
+    expect(l.apply(lead, "assign", "lan", { ticket })).toBeUndefined();
+    expect(l.data.alarmEvents!["03"].clearedAt).toBeUndefined();
+    expect(
+      l.apply(lead, "finish", "", {
+        ticket,
+        result: "ok",
+        resolution: "resolved",
+        source: "BB01",
+      }),
+    ).toBeUndefined();
+  }
+  expect(l.data.alarmEvents!["03"].clearedAt).toBeTruthy();
+  expect(
+    l.data.logs.filter((e) => e.ref === event.id).map((e) => e.action),
+  ).toEqual(["Tín hiệu mô phỏng trở lại bình thường", "Tiếp nhận cảnh báo"]);
+  expect(l.data.alarmEvents!["05"].clearedAt).toBeUndefined();
+  expect(
+    l.apply(owner, "create", "", {
+      station: "03",
+      description: "retry",
+      alarmId: event.id,
+    }),
+  ).toBeTruthy();
+});
+test("stale duty versions cannot reroute incidents or approvals", () => {
+  const l = new Ledger("");
+  l.apply(lead, "offerDuty", "ha", { dutyRevision: "0" });
+  l.apply(deputy, "acceptDuty", "", { dutyRevision: "1" });
+  expect(
+    l.apply(owner, "request", "thanh", {
+      station: "03",
+      pump: "01",
+      reason: "check",
+      dutyRevision: "0",
+    }),
+  ).toBeTruthy();
+  expect(
+    l.apply(owner, "create", "", {
+      station: "04",
+      description: "PLC",
+      dutyRevision: "0",
+    }),
+  ).toBeTruthy();
+  expect(
+    l.apply(owner, "create", "", {
+      station: "04",
+      description: "PLC",
+      dutyRevision: "2",
+    }),
+  ).toBeUndefined();
+  expect(l.data.tickets[0].supervisor).toBe("ha");
+  expect(l.apply(owner, "escalate", "", {})).toBeTruthy();
+});
+test("scenario permissions, multiple runs and isolated rollback", () => {
+  const env = { ...process.env };
+  try {
+    process.env.C2_TEST = "1";
+    process.env.C2_SIMULATION = "lab";
+    const l = new Ledger("");
+    l.enableSimulation("lab");
+    const version = l.data.version;
+    for (const scenario of ["03", "04", "05", "timeout", "rejected", "pair"]) {
+      const fields = { scenario, code: "lab" };
+      expect(l.simulate(owner, fields)).toBeTruthy();
+      expect(l.simulate(deputy, fields)).toBeTruthy();
+      expect(l.simulate(lead, fields)).toBeUndefined();
+      const run = l.inbox(lead).shared.simulation!.run!;
+      expect(
+        l.simulate(lead, { scenario: "restore", code: "other", run }),
+      ).toBeTruthy();
+      expect(
+        l.simulate(lead, { scenario: "restore", code: "lab", run }),
+      ).toBeUndefined();
+      expect(l.data.tickets).toHaveLength(2);
+    }
+    expect(l.data.version).toBeGreaterThan(version);
+  } finally {
+    for (const k of ["C2_TEST", "C2_SIMULATION"])
+      if (env[k] === undefined) delete process.env[k];
+      else process.env[k] = env[k];
+  }
+});
