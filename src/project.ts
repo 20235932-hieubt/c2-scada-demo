@@ -14,6 +14,24 @@ import {
 } from "./records";
 import { matchLog, type Values } from "./service";
 import { matches, report, scope, comparison } from "./analytics";
+function mergeIncidentSteps(bar: Item) {
+  const parts = bar.items;
+  if (!parts || parts[1]?.text !== "Lập sự cố" || parts[9]?.name !== "Hoàn thành")
+    return;
+
+  // The third marker already carries the active or verified state of the case.
+  const steps = parts.slice(0, 8);
+  for (const [i, part] of steps.entries()) {
+    const start = Math.floor(i / 3) * 365;
+    part.x = start + [0, 54, 190][i % 3];
+    if (i % 3 === 2) part.w = 136;
+  }
+  steps[6].name = "Xử lý và hoàn thành";
+  steps[7].text = steps[6].name;
+  steps[7].w = bar.w - steps[7].x;
+  bar.items = steps;
+}
+
 function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
   const active = Object.keys(alarmNames).filter((k) => !events?.[k]?.clearedAt);
   const pending = active.filter((k) => !ack.includes(k)).length;
@@ -1046,6 +1064,7 @@ export function project(
         Object.assign(node, structuredClone(progress[0]));
       if (id === 13 && d.reqWaiting)
         Object.assign(node, structuredClone(progress[1]));
+      mergeIncidentSteps(node);
     }
     if (d.caseBlocked && node.name === "Chi tiết hồ sơ") {
       node.items = [

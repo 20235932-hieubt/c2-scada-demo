@@ -461,10 +461,20 @@ test("operator creates and tracks while only the assignee updates", async ({
 }) => {
   await sign(page, "cuong");
   await page.goto("/#/78");
+  const checkSteps = async (view: Page, completed: number) => {
+    const bar = view.locator('[data-layer^="Tiến trình /"]');
+    await expect(bar).toHaveText(
+      ["Lập sự cố", "Tiếp nhận", "Xử lý và hoàn thành"]
+        .map((name, i) => (i < completed ? "✓" : String(i + 1)) + name)
+        .join(""),
+    );
+  };
+  await checkSteps(page, 0);
   await page.locator("textarea").fill("Áp suất cần kiểm tra");
   await page.getByRole("button", { name: "Gửi sự cố", exact: true }).click();
   await expect(page).toHaveURL(/76$/);
   await expect(page.getByText("Theo dõi sự cố", { exact: true })).toBeVisible();
+  await checkSteps(page, 1);
   await expect(
     page.getByRole("button", { name: "Tiếp nhận và phân công" }),
   ).toHaveCount(0);
@@ -473,6 +483,7 @@ test("operator creates and tracks while only the assignee updates", async ({
     await sign(lead, "thanh");
     await lead.goto("/#/17");
     await expect(lead.getByText("Áp suất cần kiểm tra")).toBeVisible();
+    await checkSteps(lead, 1);
     await lead.locator('[data-layer^="Chọn Lan"]').click();
     await expect(lead).toHaveURL(/74$/);
     await lead.getByRole("button", { name: "Tiếp nhận và phân công" }).click();
@@ -487,6 +498,7 @@ test("operator creates and tracks while only the assignee updates", async ({
       await expect(
         lan.getByRole("button", { name: "Xác nhận hoàn thành" }),
       ).toHaveCount(0);
+      await checkSteps(lan, 2);
       await lan.locator("textarea").fill("Đã kiểm tra");
       await lan.getByRole("button", { name: "Lưu cập nhật" }).click();
       await expect(lan).toHaveURL(/75$/);
@@ -495,12 +507,15 @@ test("operator creates and tracks while only the assignee updates", async ({
       await lan.close();
     }
     await expect(lead).toHaveURL(/75$/);
+    await checkSteps(lead, 2);
     await lead.getByRole("button", { name: "Xác nhận hoàn thành" }).click();
     await lead.locator('input[name="source"]').fill("BB01");
     await lead.getByRole("checkbox").check();
     await lead.getByText("Xác minh và đóng phiếu", { exact: true }).click();
     await expect(lead).toHaveURL(/20$/);
     await expect(page).toHaveURL(/77$/);
+    await checkSteps(page, 3);
+    await checkSteps(lead, 3);
     await expect(page.getByText("Đã kiểm tra", { exact: true })).toBeVisible();
   } finally {
     await lead.close();
