@@ -1,0 +1,96 @@
+import { useLayoutEffect, useRef } from "react";
+import { CalendarGrid } from "./Calendar";
+import css from "./App.module.css";
+
+export type JournalAnchor = { anchor: HTMLElement; name: string };
+
+export function JournalFilter({ field: { anchor, name }, value, actors, pick, close }: {
+  field: JournalAnchor;
+  value: string;
+  actors: string[];
+  pick: (value: string) => void;
+  close: (next: undefined) => void;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  const calendar = name === "Từ ngày" || name === "Đến ngày";
+  const options = name === "Trạm"
+    ? ["Tất cả", "Trạm 01", "Trạm 02", "Trạm 03", "Trạm 04", "Trạm 05", "Trạm 06"]
+    : [...new Set(["Tất cả", "An", "Bảo", "Cường", "Dũng", "Hà", "Lan", "Minh", "Thành", "Vân", ...actors.filter(Boolean)])];
+
+  useLayoutEffect(() => {
+    const el = panel.current!;
+    const position = () => {
+      const r = anchor.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth;
+      const vh = window.innerHeight;
+      if (!anchor.isConnected || r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) {
+        close(undefined);
+        return;
+      }
+      const width = Math.min(vw - 16, calendar ? Math.max(320, Math.min(376, r.width)) : r.width);
+      const below = vh - r.bottom - 14;
+      const above = r.top - 14;
+      const up = below < (calendar ? 410 : 300) && above > below;
+      Object.assign(el.style, {
+        width: width + "px",
+        left: Math.max(8, Math.min(r.left, vw - width - 8)) + "px",
+        top: up ? "auto" : r.bottom + 6 + "px",
+        bottom: up ? vh - r.top + 6 + "px" : "auto",
+        maxHeight: Math.max(0, Math.min(up ? above : below, calendar ? 460 : 392)) + "px",
+      });
+    };
+    const outside = (e: Event) => {
+      const target = e.target as Node;
+      if (!anchor.contains(target) && !el.contains(target)) close(undefined);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      close(undefined);
+      anchor.focus({ preventScroll: true });
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(anchor);
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape, true);
+    const initial = el.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ??
+      el.querySelector<HTMLButtonElement>("button");
+    initial?.focus({ preventScroll: true });
+    if (initial && !calendar) el.scrollTop = Math.max(0, initial.offsetTop - el.clientHeight / 2);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [anchor, calendar, close]);
+
+  const choose = (v: string) => {
+    pick(v);
+    close(undefined);
+    anchor.focus({ preventScroll: true });
+  };
+  return (
+    <div ref={panel} className={css.popup + " " + css.journalPopup}
+      role="group" aria-label={name} data-journal={name} data-calendar={calendar}
+      onKeyDown={e => {
+        if (calendar || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
+        e.preventDefault();
+        const buttons = Array.from(e.currentTarget.querySelectorAll("button"));
+        const index = buttons.indexOf(e.target as HTMLButtonElement);
+        buttons[(index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length]?.focus();
+      }}>
+      {calendar ? <CalendarGrid value={value} onPick={choose} /> :
+        options.map(v => (
+          <button key={v} type="button" data-layer={"Chọn / " + v}
+            aria-pressed={value === v} onClick={() => choose(v)}>{v}</button>
+        ))}
+    </div>
+  );
+}

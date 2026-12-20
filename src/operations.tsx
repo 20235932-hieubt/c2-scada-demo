@@ -11,6 +11,7 @@ import { RequestList, RequestHeading, RequestInfo, FollowRequest, type RequestVi
 import { roles, canView, allowed } from "./access";
 import { useContext, useRef } from "react";
 import Calendar from "./Calendar";
+import { JournalFilter, type JournalAnchor } from "./JournalFilter";
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { Screen, useScreenNavigation } from "./display";
 import { useForm } from "react-hook-form";
@@ -27,6 +28,7 @@ type Popup = {
 };
 type Binding = {
   pressed?: boolean;
+  expanded?: boolean;
   prefetch?: number;
   title?: string;
   value?: string;
@@ -301,6 +303,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     setPanel(undefined);
     setCalendar(undefined);
     setPopup(undefined);
+    setJournalFilter(undefined);
   }, [id]);
   const formDuty = useRef(shared?.duty?.revision);
   useEffect(() => {
@@ -394,6 +397,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     key: string;
   }>();
   const [popup, setPopup] = useState<Popup>();
+  const [journalFilter, setJournalFilter] = useState<JournalAnchor>();
   const [notice, notify] = useState("");
   const { register, getValues, reset } = useForm<{
     user: string;
@@ -956,24 +960,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     if (id === 32 && title === "Mở trạm")
       return { title, click: () => go(stationRoute(f.revStation, shared)) };
 
-    if (
-      id === 5 &&
-      (name === "Cảnh báo khẩn cấp" || t === "Cảnh báo khẩn cấp") &&
-      shared?.alarmEvents?.["03"]?.clearedAt
-    )
-      return {
-        title: "Danh sách cảnh báo",
-        value: "Danh sách cảnh báo",
-        click: () =>
-          showDetail(
-            Object.entries(alarmNames)
-              .filter(([k]) => shared?.alarmEvents?.[k] && !shared.alarmEvents[k].clearedAt)
-              .map(([k, v]) => "Trạm " + k + " · " + v)
-              .concat("Chỉ hiển thị cảnh báo còn hiệu lực."),
-          ),
-      };
-    if (id === 5 && name === "Cảnh báo khẩn cấp" && shared?.ack["03"])
-      return { title, click: () => go(7) };
     if (id === 6 && shared?.ack["03"] && tag === "ack3") return {};
 
     if (tag === "29" && id === 79 && locked && title === "Gửi rà soát")
@@ -1145,6 +1131,20 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       result.value = data["9Trạm"];
     if (t && data["9Tín hiệu"] && base === 9 && t.startsWith("Áp suất Bơm 02"))
       result.value = t.replace("Áp suất Bơm 02", data["9Tín hiệu"]);
+    if (id === 16 && n.items && profile &&
+        ["Người thực hiện", "Trạm", "Từ ngày", "Đến ngày"].includes(name)) {
+      return {
+        title: name + " · " + (data["16" + name] || "Tất cả"),
+        expanded: journalFilter?.name === name,
+        click: e => {
+          e.stopPropagation();
+          const anchor = e.currentTarget as HTMLElement;
+          setPopup(undefined);
+          setCalendar(undefined);
+          setJournalFilter(old => old?.anchor === anchor ? undefined : { anchor, name });
+        },
+      };
+    }
     const choice = name.startsWith("Chọn / ");
     const field = base === 26 && name === "Trạm" ? 59 : menus[name];
     const selector =
@@ -1240,7 +1240,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       if (tag?.match(/^a[345]$/)) {
         const code = "0" + tag.slice(-1);
         update({ station: code, "9Trạm": "Trạm " + code });
-        if (code === "03") return go(shared?.ack[code] ? 7 : 6);
+        if (code === "03") return go(shared?.ack[code] || shared?.alarmEvents?.[code]?.acknowledgedAt != null ? 7 : 6);
         if (code === "04" && id === 3) return go(5);
         return go(code === "04" ? 3 : 83);
       }
@@ -1836,7 +1836,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         "Trạm " + k + " · " + alarmNames[k], clock(event.occurredAt),
         "Chỉ xem. Đăng nhập để thao tác.",
       ]);
-      const ack = shared?.ack[k] || auth.overview?.acknowledged.includes(k);
+      const ack = event.acknowledgedAt != null || (shared ? shared.ack[k] : auth.overview?.acknowledged.includes(k));
       update({ station: k, ["signal:" + k]: k === "05" ? "Mực nước" : "Áp suất Bơm 02" });
       go(k === "03" ? (ack ? 7 : 6) : k === "05" ? 83 : stationRoute(k, shared));
     };
@@ -1854,7 +1854,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     return <div className={css.alarmRows} data-compact={kind==="monitor"}>
       {!active.length && <p>Không có cảnh báo hiện hành.</p>}
       {active.map(e=>{
-        const k=e.station, ack=shared?.ack[k]||auth.overview?.acknowledged.includes(k);
+        const k=e.station, ack=e.acknowledgedAt != null || (shared ? shared.ack[k] : auth.overview?.acknowledged.includes(k));
         return <div key={e.id} data-layer={"→a"+Number(k)+" | C2 / Dòng cảnh báo"}><button onClick={() => openAlarm(e)}><b>{k==="03"?"▲ Khẩn cấp":k==="04"?"■ Trung bình":"◆ Cao"}</b>
           <span>{clock(e.occurredAt)}</span><span>Trạm {k} / {e.device}</span>
           <strong>{alarmNames[k]}</strong></button>
@@ -1983,6 +1983,16 @@ export function useOperations(route: number, source?: Item, navigating = false, 
               <button onClick={() => showDetail(undefined)}>Đóng</button>
             </article>
           </div>
+        )}
+        {id === 16 && journalFilter && (
+          <JournalFilter
+            key={journalFilter.name}
+            field={journalFilter}
+            value={data["16" + journalFilter.name] || "Tất cả"}
+            actors={shared?.logs.map(row => row.actor) ?? []}
+            close={setJournalFilter}
+            pick={v => update({ ["16" + journalFilter.name]: v })}
+          />
         )}
         {calendar && (
           <Calendar

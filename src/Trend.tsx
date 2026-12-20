@@ -30,7 +30,9 @@ export function Trend({
   const water = signal === "Mực nước",
     volume = signal === "Lưu lượng",
     high = !!config.event && !config.clearedAt && config.event.device === "Bơm 02" && signal.endsWith("02");
-  const current = Number(
+  const unavailable = !config.event &&
+    ((station === "05" && water) || (station === "03" && signal.endsWith("02")));
+  const current = unavailable ? Number.NaN : Number(
     (water
       ? config.clearedAt && station === "05"
         ? "2,4"

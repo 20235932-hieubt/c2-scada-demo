@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { alarmNames, clock, today, titles, type AlarmEvent, type Shared } from "./records";
 import css from "./AlarmWorkspace.module.css";
 
@@ -13,6 +14,11 @@ function priority(station: string) {
   if (station === "03") return ["critical", "▲", "Khẩn cấp"];
   if (station === "04") return ["medium", "■", "Trung bình"];
   return ["high", "◆", "Cao"];
+}
+
+function alarmState(event: AlarmEvent, shared?: Shared) {
+  if (event.recoverAt) return "Chờ phục hồi";
+  return shared?.ack[event.station] || event.acknowledgedAt != null ? "Đã nhận" : "Chưa nhận";
 }
 
 function receiptHistory(shared?: Shared) {
@@ -31,13 +37,44 @@ function receiptHistory(shared?: Shared) {
 
 export function AlarmWorkspace({ active, shared, open, accept, journal }: Props) {
   const receipts = receiptHistory(shared);
+  const [filter, setFilter] = useState("all");
+  const levels = [
+    ["critical", "▲", "Khẩn cấp"],
+    ["high", "◆", "Cao"],
+    ["medium", "■", "Trung bình"],
+    ["pending", "○", "Chưa tiếp nhận"],
+  ];
+  const matches = (event: AlarmEvent, key: string) =>
+    key === "pending" ? alarmState(event, shared) === "Chưa nhận"
+      : key === "all" || priority(event.station)[0] === key;
+  const critical = active.find(event => matches(event, "critical"));
+  const visible = active.filter(event => matches(event, filter));
   return (
     <div className={css.workspace}>
       <header className={css.heading}>
         <h1>Cảnh báo</h1>
         <span role="status">{active.length} cảnh báo hiện hành</span>
-        <button type="button" onClick={journal}>Nhật ký thao tác <span aria-hidden="true">›</span></button>
+        <div className={css.shortcuts}>
+          {critical && (
+            <button type="button" className={css.urgent} onClick={() => open(critical)}>
+              <span aria-hidden="true">▲</span> Cảnh báo khẩn cấp
+            </button>
+          )}
+          <button type="button" onClick={journal}>Nhật ký thao tác <span aria-hidden="true">›</span></button>
+        </div>
       </header>
+
+      <div className={css.filters} role="group" aria-label="Lọc cảnh báo">
+        {levels.map(([key, symbol, label]) => (
+          <button key={key} type="button" data-level={key} aria-pressed={filter === key}
+            onClick={() => setFilter(filter === key ? "all" : key)}>
+            <span aria-hidden="true">{symbol}</span>
+            {label}
+            <b>{active.filter(event => matches(event, key)).length}</b>
+          </button>
+        ))}
+        <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>Tất cả</button>
+      </div>
 
       <div className={css.board} role="region" aria-label="Cảnh báo hiện hành">
         <div className={css.columns} aria-hidden="true">
@@ -45,11 +82,13 @@ export function AlarmWorkspace({ active, shared, open, accept, journal }: Props)
           <span>Nội dung cảnh báo</span><span>Trạng thái</span><span>Thao tác</span>
         </div>
         {!active.length && <p className={css.empty}>Không có cảnh báo hiện hành.</p>}
-        {active.map(event => {
-          const { station, device, id, occurredAt, recoverAt } = event;
+        {!!active.length && !visible.length && (
+          <p className={css.empty}>Không có cảnh báo phù hợp với bộ lọc.</p>
+        )}
+        {visible.map(event => {
+          const { station, device, id, occurredAt } = event;
           const [tone, symbol, level] = priority(station);
-          const received = !!shared?.ack[station] || event.acknowledgedAt != null;
-          const state = recoverAt ? "Chờ phục hồi" : received ? "Đã nhận" : "Chưa nhận";
+          const state = alarmState(event, shared);
           return (
             <div key={id} className={css.row} data-layer={"→a" + Number(station) + " | C2 / Dòng cảnh báo"}>
               <button type="button" className={css.detail} onClick={() => open(event)}>
@@ -60,7 +99,7 @@ export function AlarmWorkspace({ active, shared, open, accept, journal }: Props)
                 <span><span className={css.badge} data-state={state}>{state}</span></span>
               </button>
               <div className={css.action}>
-                {accept && !received && !recoverAt
+                {accept && state === "Chưa nhận"
                   ? <button type="button" onClick={() => accept(event)}>Tiếp nhận</button>
                   : <button type="button" onClick={() => open(event)}>Chi tiết ›</button>}
               </div>

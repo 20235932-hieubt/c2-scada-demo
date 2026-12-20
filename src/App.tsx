@@ -148,6 +148,7 @@ function Layer({
         tabIndex: 0,
         "aria-label": props.title,
         "aria-pressed": props.pressed,
+        "aria-expanded": props.expanded,
         onClick: action,
         onPointerEnter: warm,
         onFocus: warm,
@@ -278,7 +279,8 @@ export default function App() {
   const { id: current, display } = useContext(Screen);
   const target =
     [66,67,68,69,70,71,72,73].includes(current) ? 89 :
-    [9,10,11,12,33,34,58].includes(current) ? (current === 58 ? 16 : current === 12 ? 3 : 2) : display === "monitor" && current >= 33 && current <= 49 ? 1 : current;
+    [56,57,58].includes(current) ? 16 :
+    [9,10,11,12,33,34].includes(current) ? (current === 12 ? 3 : 2) : display === "monitor" && current >= 33 && current <= 49 ? 1 : current;
   const [failed, setFailed] = useState(false);
   const [loaded, setScene] = useState<View>();
   const last = useRef<View | undefined>(undefined);

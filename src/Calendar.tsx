@@ -9,12 +9,6 @@ export default function Calendar({
   y: number;
   onPick: (s: string) => void;
 }) {
-  const [month, setMonth] = useState(
-    new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-  );
-  const shift = (d: number) =>
-    setMonth(new Date(month.getFullYear(), month.getMonth() + d, 1));
-  const pick = (date: Date) => onPick(date.toLocaleDateString("en-GB"));
   return (
     <section
       className={css.popup}
@@ -25,6 +19,25 @@ export default function Calendar({
         padding: 12,
       }}
     >
+      <CalendarGrid onPick={onPick} />
+    </section>
+  );
+}
+
+export function CalendarGrid({ onPick, value }: {
+  onPick: (s: string) => void;
+  value?: string;
+}) {
+  const [month, setMonth] = useState(() => {
+    const [, m, y] = (value || "").split("/").map(Number);
+    const now = new Date();
+    return y && m ? new Date(y, m - 1, 1) : new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const shift = (d: number) =>
+    setMonth(new Date(month.getFullYear(), month.getMonth() + d, 1));
+  const pick = (date: Date) => onPick(date.toLocaleDateString("en-GB"));
+  return (
+    <>
       <div className="flex items-center">
         <button aria-label="Trước" onClick={() => shift(-1)}>
           ‹
@@ -57,6 +70,8 @@ export default function Calendar({
                 textAlign: "center",
               }}
               key={i}
+              aria-pressed={value ? new Date(month.getFullYear(), month.getMonth(), i + 1)
+                .toLocaleDateString("en-GB") === value : undefined}
               onClick={() =>
                 pick(new Date(month.getFullYear(), month.getMonth(), i + 1))
               }
@@ -67,6 +82,6 @@ export default function Calendar({
         )}
       </div>
       <button onClick={() => pick(new Date())}>Hôm nay</button>
-    </section>
+    </>
   );
 }

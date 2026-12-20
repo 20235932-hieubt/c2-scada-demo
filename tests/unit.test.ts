@@ -957,3 +957,48 @@ test("SCADA time displays seconds on trend ticks and handover receipts",async()=
   const html=renderToStaticMarkup(createElement(Trend,{style:{},config:{station:"03",range:"30 phút",signal:"Áp suất Bơm 01",compact:true}}));
   expect(html.match(/>\d\d:\d\d:\d\d<\/text>/g)).toHaveLength(5);
 });
+
+test("station actions and readings follow the current alarm through recovery", async () => {
+  const { load, flatten } = await import("../src/model");
+  const { project } = await import("../src/project");
+  const { stations, clock } = await import("../src/records");
+  for (const id of [1, 80, 2, 84, 3, 81, 82]) {
+    const source = await load(id);
+    const shared = new Ledger("").data;
+    const station = stations[id];
+    const event = shared.alarmEvents![station];
+    for (const step of ["initial", "received", "waiting", "cleared", "missing"]) {
+      if (event) {
+        if (step === "received") shared.ack[station] = { by: "Vân", at: Date.now() };
+        if (step === "waiting") event.recoverAt = Date.now() + 10000;
+        if (step === "cleared") {
+          event.clearedAt = event.recoverAt;
+          delete event.recoverAt;
+          delete shared.ack[station];
+        }
+        if (step === "missing") delete shared.alarmEvents![station];
+      }
+      const active = !!event && !event.clearedAt;
+      const right = project(source, id, {}, shared).items![1];
+      const workspace = flatten(right).find(n => n.name === "02 / Thao tác")!;
+      const buttons = workspace.items!.filter(n => n.items?.some(c => c.name === "Nhãn thao tác trạm"));
+      expect(buttons).toHaveLength(active ? 4 : 3);
+      expect(buttons.every(b => !!b.items![0].text?.trim())).toBe(true);
+      expect(buttons[0].x).toBe(40);
+      expect(buttons.at(-1)!.x + buttons.at(-1)!.w).toBeCloseTo(926);
+      expect(workspace.items!.some(n => n.y > 800 && n.name?.startsWith("Vùng bấm"))).toBe(false);
+      const status = flatten(right).find(n => n.name === "Tình trạng tại trạm")!;
+      const text = status.items!.map(n => n.text).join(" ");
+      if (active) {
+        expect(text).toContain(clock(event.occurredAt));
+        expect(text).toContain(step === "initial" ? "Chưa nhận" : step === "waiting" ? "Chờ phục hồi" : "Đã nhận");
+        expect(buttons[0].items![0].text).toBe("Xem cảnh báo");
+      } else {
+        expect(status.style).toBe(72);
+        expect(text).not.toMatch(/Chưa nhận|Đã nhận|Áp suất cao|Mực nước cao/);
+        if (station === "03" || station === "05")
+          expect(flatten(right).some(n => n.text === "6,2 bar" || n.text === "2,8 m")).toBe(false);
+      }
+    }
+  }
+});

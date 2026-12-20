@@ -581,3 +581,34 @@
 .requestDevice {display:grid;grid-template-columns:1fr 1fr;gap:.85em;align-items:start}
 .requestDevice label {display:grid;gap:.42em;color:var(--c4d5358);font-weight:600}
 .requestDevice select {height:auto}
+
+.popup.journalPopup {
+  box-sizing: border-box;
+  background: var(--cfafbfc);
+  border-color: var(--cd6d8da);
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 8px 24px #0a1c2926;
+  overscroll-behavior: contain;
+  font-size: clamp(13px, 1vw, 16px);
+}
+.journalPopup[data-calendar="true"] { padding: 10px; }
+.journalPopup button {
+  border-radius: 6px;
+  padding: 9px 12px;
+  line-height: 1.4;
+}
+.journalPopup button:focus-visible { outline: 2px solid var(--c2-info); outline-offset: -2px; }
+.journalPopup button[aria-pressed="true"] {
+  background: var(--c2-info-bg);
+  color: var(--c2-info);
+  font-weight: 600;
+}
+.journalPopup[data-calendar="false"] button[aria-pressed="true"]::after {
+  content: "✓";
+  float: right;
+}
+.stage [data-layer="02 / Thao tác"] [aria-expanded="true"] {
+  outline: 2px solid var(--c2-info);
+  outline-offset: -2px;
+}

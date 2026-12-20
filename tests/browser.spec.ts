@@ -108,7 +108,8 @@ for (const [id, steps] of Object.entries({
         .last()
         .click();
       await page.locator('[data-layer="Người thực hiện"]').click();
-      await expect(panel).toHaveAttribute("data-screen", /^Mở/);
+      await expect(panel).toHaveAttribute("data-screen", /^16/);
+      await expect(page.locator('[data-journal="Người thực hiện"]')).toBeVisible();
       await expect(monitor.locator('[data-layer^="→s3 | C2"]')).toBeVisible();
       await monitor.locator('[data-layer^="→s4 | C2"]').click();
       await expect(panel).toHaveAttribute("data-screen", /^03/);
@@ -1077,4 +1078,67 @@ test("pump focus switches between diagram, buttons and signal dropdown",async({p
   await expect(first.last()).toHaveAttribute("aria-pressed","false");
   await pane.getByLabel("Tín hiệu",{exact:true}).selectOption("Lưu lượng");
   await expect(frame).toHaveCount(0);
+});
+
+test("journal filters stay with the trigger during resize and close without routing", async ({ page }) => {
+  await sign(page, "cuong");
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/#/workspace");
+  const workspace = page.locator('[data-pane="workspace"]');
+  await workspace.locator('[data-layer="→16 | Nhật ký"]').click();
+  const open = page.locator("[data-journal]");
+  for (const name of ["Người thực hiện", "Trạm", "Từ ngày", "Đến ngày"]) {
+    const field = workspace.locator('[data-layer="' + name + '"]');
+    await field.click();
+    await expect(open).toHaveCount(1);
+    await expect(open).toHaveAttribute("data-journal", name);
+    await expect(page.locator("main")).toHaveAttribute("data-screen", /^16/);
+    for (const [width, height] of [[1366, 768], [1536, 864], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      await field.scrollIntoViewIfNeeded();
+      await expect.poll(async () => {
+        const a = await field.boundingBox(), b = await open.boundingBox();
+        return !!a && !!b && b.x >= 0 && b.y >= 0 &&
+          b.x + b.width <= width + 1 && b.y + b.height <= height + 1 &&
+          (Math.abs(a.y + a.height + 6 - b.y) <= 1 || Math.abs(b.y + b.height + 6 - a.y) <= 1) &&
+          (name.endsWith("ngày") || Math.abs(a.x - b.x) <= 1 && Math.abs(a.width - b.width) <= 1);
+      }).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(open).toHaveCount(0);
+    await expect(field).toBeFocused();
+  }
+  await workspace.locator('[data-layer="Trạm"]').click();
+  await workspace.locator('[data-layer="Người thực hiện"]').click();
+  await expect(open).toHaveCount(1);
+  await page.locator('[data-layer="Chọn / Vân"]').click();
+  await expect(workspace.locator('[data-layer="Người thực hiện"]')).toContainText("Vân");
+  await workspace.locator('[data-layer="Trạm"]').click();
+  await page.mouse.click(2, 2);
+  await expect(open).toHaveCount(0);
+});
+
+test("alarm filters preserve the history and open the current critical alarm", async ({ page }) => {
+  await sign(page, "cuong");
+  await page.goto("/#/5");
+  const pane = page.locator('[data-pane="workspace"]');
+  const filters = pane.getByRole("group", { name: "Lọc cảnh báo" });
+  const board = pane.getByRole("region", { name: "Cảnh báo hiện hành" });
+  await expect(filters.getByRole("button")).toHaveCount(5);
+  const initial = await board.locator("[data-layer]").count();
+  for (const key of ["critical", "high", "medium", "pending"]) {
+    const button = filters.locator('[data-level="' + key + '"]');
+    const count = Number(await button.locator("b").innerText());
+    await button.click();
+    await expect(board.locator("[data-layer]")).toHaveCount(count);
+    await expect(pane.getByRole("region", {name: "Lịch sử tiếp nhận"})).toBeVisible();
+    if (key !== "pending") await expect(board.locator('[data-level="' + key + '"]')).toHaveCount(count);
+  }
+  await filters.getByRole("button", { name: "Tất cả" }).click();
+  await expect(board.locator("[data-layer]")).toHaveCount(initial);
+  const urgent = pane.getByRole("button", { name: "Cảnh báo khẩn cấp" });
+  if (await board.locator('[data-level="critical"]').count()) {
+    await urgent.click();
+    await expect(page.locator("main")).toHaveAttribute("data-screen", /^0[67]/);
+  } else await expect(urgent).toHaveCount(0);
 });

@@ -1,3 +1,4 @@
+import { projectStationAlarm } from "./stationAlarms";
 import progress from "./progress.json";
 import { origins } from "./routes";
 import { flatten, type Item } from "./model";
@@ -37,7 +38,8 @@ function mergeIncidentSteps(bar: Item) {
 
 function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
   const active = Object.keys(events ?? {}).filter((k) => !events?.[k]?.clearedAt);
-  const pending = active.filter((k) => !ack.includes(k)).length;
+  const pending = active.filter(k => !ack.includes(k) && !events?.[k]?.recoverAt &&
+    events?.[k]?.acknowledgedAt == null).length;
   for (const n of flatten(root)) {
     if (n.items?.some(c=>c.name?.includes("C2 / Dòng cảnh báo")) && n.w>=1800) {
       n.items=n.items.filter(c=>!c.name?.includes("C2 / Dòng cảnh báo"));
@@ -62,7 +64,8 @@ function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
           }
         }
       }
-      if (site && events?.["0" + site]?.clearedAt) {
+      if (site && ["3","4","5"].includes(site) && !active.includes("0" + site)) {
+        const restored = !!events?.["0" + site]?.clearedAt;
         for (const item of flatten(n)) {
           if (
             [32, 33, 36].includes(item.style ?? -1) &&
@@ -78,15 +81,15 @@ function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
               }
           }
           if (site === "3" && item.text?.match(/^6[,.]2 bar$/)) {
-            item.text = item.text.includes(",") ? "4,1 bar" : "4.1 bar";
+            item.text = !restored ? "— bar" : item.text.includes(",") ? "4,1 bar" : "4.1 bar";
             item.style = 17;
           }
           if (site === "5" && item.text?.match(/^2[,.]8$/)) {
-            item.text = item.text.includes(",") ? "2,4" : "2.4";
+            item.text = !restored ? "—" : item.text.includes(",") ? "2,4" : "2.4";
             item.style = 12;
           }
           if (site === "4" && item.text?.match(/^(Từ |Since )/)) {
-            item.text = item.text.startsWith("Từ") ? "Kết nối" : "Online";
+            item.text = !restored ? "—" : item.text.startsWith("Từ") ? "Kết nối" : "Online";
             item.style = 17;
           }
         }
@@ -104,7 +107,7 @@ function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
           if (!showDetail) return false;
           c.y = slots[i - 1] + 14;
         }
-        const key = c.name?.match(/^→a([345]) /)?.[1];
+        const key = c.name?.match(/^(?:Vùng bấm · )?→a([345]) /)?.[1];
         const station = key
           ? "0" + key
           : c.name?.includes("T07 / AL-")
@@ -915,26 +918,7 @@ export function project(
       );
   }
   alarmView(root, s.alarmEvents, Object.keys(s.ack));
-  for (const item of flatten(right)) {
-    if (
-      s.alarmEvents?.[code]?.clearedAt &&
-      [2, 3, 6, 7, 81, 83, 84].includes(id)
-    ) {
-      if (item.name?.startsWith("→ack")) {
-        item.name = "Đã tiếp nhận";
-        for (const t of textNodes(item)) t.text = "Đã kết thúc";
-      }
-      if (item.text === "6,2 bar" && code === "03") item.text = "4,1 bar";
-      if (item.text === "2,8 m" && code === "05") item.text = "2,4 m";
-      if (
-        item.text?.includes("Cảnh báo vẫn") ||
-        item.text?.includes("Cảnh báo còn hiệu lực") ||
-        item.text?.includes("Áp suất cao") ||
-        item.text?.includes("Mực nước cao")
-      )
-        item.text = "Đã trở lại bình thường";
-    }
-  }
+  projectStationAlarm(right, id, code, s);
   const workspace = right.items?.find((x) => x.name === "02 / Thao tác");
   const chosen = s.tickets.find((x) => x.id === s.active);
   if (workspace?.items) {
