@@ -1,0 +1,66 @@
+.queue {
+  display:grid;
+  grid-template-rows:auto auto minmax(0,1fr);
+  gap:1.15em;
+  height:100%;
+  font-variant-numeric:tabular-nums;
+}
+.queue header,.tools,.tools>div,.heading,.tools label {display:flex;align-items:center}
+.queue header,.tools {justify-content:space-between}
+.queue header>div {display:flex;align-items:baseline;gap:1em}
+.queue h1,.heading h1 {font-size:1.5em;font-weight:600;line-height:1.3}
+.queue header>div>span,.empty>span {color:var(--c4d5358)}
+.queue button.create {color:white;background:#205e84;padding:.62em 1.15em;display:flex;align-items:center;gap:.5em}
+.create span {font-size:1.2em;line-height:1}
+.tools>div {gap:.28em}
+.tools button {background:transparent;color:var(--c4d5358);padding:.62em .88em}
+.tools button span {display:inline-block;font-size:.88em;padding:0 .48em;margin-left:.25em;background:var(--ce9ebed);border-radius:1em}
+.tools button[aria-pressed=true] {color:var(--c2-info);background:var(--c2-info-bg);box-shadow:inset 0 0 0 1px currentColor}
+.tools button[aria-pressed=true] span {background:var(--cfafbfc)}
+.tools label {gap:.6em;padding:.56em .85em;background:var(--cfafbfc);border:1px solid var(--ca8adb1);border-radius:.45em}
+.tools svg {width:1.12em;color:var(--c4d5358)}
+.tools input {width:19em;outline:none;background:transparent}
+.tools input::placeholder {color:var(--c4d5358)}
+.table {border-radius:.65em;border:1px solid var(--ca8adb1);background:var(--cfafbfc);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+.columns,.queue button.row {
+  display:grid;
+  grid-template-columns:8.4fr 9.2fr 25fr 10fr 11fr 10fr 16fr 1.6fr;
+  gap:.7em;
+  align-items:center;
+  padding:.9em 1.2em;
+  text-align:left;
+  width:100%;
+}
+.columns {background:var(--ce9ebed);border-bottom:1px solid var(--ca8adb1);color:var(--c4d5358);font-weight:600}
+.table>div:last-child {overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.queue button.row {
+  background:transparent;color:inherit;border-radius:0;
+  border-bottom:1px solid var(--cd6d8da);font-weight:500;
+  transition:background-color 130ms ease;
+}
+.queue button.row:hover {background:var(--c2-info-bg);box-shadow:inset .2em 0 var(--c2-info)}
+.row>span {min-width:0;overflow-wrap:anywhere}
+.row strong,.chevron {color:var(--c2-info);font-weight:600}
+.row small {display:block;font-size:.93em;font-weight:400;color:var(--c4d5358);margin-top:.18em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chevron {font-size:1.6em;justify-self:end}
+.badge {display:inline-flex;align-items:center;gap:.48em;font-size:.9em;font-weight:600;width:max-content;max-width:100%;padding:.34em .72em;border-radius:1.5em;background:var(--c2-info-bg);color:var(--c2-info)}
+.badge::before {content:"";width:.46em;height:.46em;flex:none;border-radius:50%;background:currentColor}
+.badge[data-state=wait] {color:var(--c2-wait);background:var(--c2-wait-bg)}
+.badge[data-state=ok] {color:var(--c2-ok);background:var(--c2-ok-bg)}
+.badge[data-state=error] {color:var(--c2-error);background:var(--c2-error-bg)}
+.empty {height:100%;display:grid;place-content:center;justify-items:center;gap:.65em}
+.empty h2,.info h2 {font-weight:600;font-size:1.25em}
+.heading {height:100%;gap:1.25em}
+.heading h1 {border-left:1px solid var(--ca8adb1);padding-left:.85em;font-size:1.36em}
+.heading button {color:var(--c2-info);background:transparent;padding:.32em .4em}
+.heading .badge {margin-left:auto;font-size:1em}
+.info {height:100%;overflow:auto;scrollbar-width:thin;padding-right:.3em}
+.info h2 {border-bottom:1px solid var(--ca8adb1);padding-bottom:.9em}
+.info dl {display:grid;grid-template-columns:10.5em minmax(0,1fr);gap:.9em .8em;padding:1em 0;border-bottom:1px solid var(--cd6d8da);align-items:center}
+.info dt,.info h3 {color:var(--c4d5358);font-weight:500}
+.info dd {font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.info h3 {margin-top:1em}
+.info p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.info button {margin-top:1em}
+.queue button:focus-visible,.tools label:focus-within,.heading button:focus-visible,.info button:focus-visible {outline:2px solid var(--c2-info);outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){.queue button.row {transition:none}}

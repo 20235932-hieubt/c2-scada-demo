@@ -255,7 +255,8 @@ function Layer({
 }
 type View = { id: number; item: Item; monitor?: Item; requests?: Record<number,Item> };
 async function loadView(id: number, previous?: Item): Promise<View> {
-  if (id === 87) {
+  if (id === 87) return {...await loadView(13,previous),id};
+  if (id === 88) {
     // Keep the monitor in place and switch only the original request workspace.
     const templates = await Promise.all([13,14,15,50,51,52,53,54,86].map(n=>loadView(n,previous)));
     const requests = Object.fromEntries(templates.map(v=>[v.id,v.item]));

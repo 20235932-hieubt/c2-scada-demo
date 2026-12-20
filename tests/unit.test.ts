@@ -672,25 +672,52 @@ test("one random alarm per shared demo interval, capped at five without creating
   expect(l.data.tickets).toHaveLength(tickets);
 });
 
-test("request workspace embeds the list without moving the progress bar or action panel", async ()=>{
+test("request workspace separates the read-only queue from detail controls", async ()=>{
   const {load,flatten}=await import("../src/model");
   const {project}=await import("../src/project");
   const shared=new Ledger("").inbox(owner).shared;
-  for (const id of [13,14,15,50,51,52,53,54,86,87]) {
-    const template=await load(id===87?13:id);
+  for (const id of [13,14,15,50,51,52,53,54,86,87,88]) {
+    const template=await load(id>=87?13:id);
     const nodes=flatten(project(template,id,{deviceStation:"03",devicePump:"01"},shared));
-    const list=nodes.filter(n=>n.name==="live:requests");
-    expect(list).toHaveLength(1);
-    const left=nodes.find(n=>n.items?.includes(list[0]))!;
-    expect(left.x).toBe(40);
-    expect(list[0].y+list[0].h).toBeLessThanOrEqual(left.h);
-    expect(left.items!.every(n=>n===list[0]||n.y+n.h<=list[0].y)).toBe(true);
-    if(id===87||id===86) continue;
-    const right=nodes.find(n=>n.x===774 && n.w===1106);
-    expect(right?.y).toBe(296);
+    expect(nodes.filter(n=>n.name==="live:requests")).toHaveLength(id===87?1:0);
+    if(id>=87) {
+      expect(nodes.some(n=>n.name?.includes("Gửi yêu cầu")||n.name==="Thông tin yêu cầu")).toBe(false);
+      expect(nodes.some(n=>n.name==="live:requestMissing")).toBe(id===88);
+      continue;
+    }
+    expect(nodes.some(n=>n.name==="live:requestHeading")).toBe(true);
+    if(id===86) continue;
+    expect(nodes.find(n=>n.x===774 && n.w===1106)?.y).toBe(296);
     expect(nodes.find(n=>n.name?.startsWith("Tiến trình /"))?.y).toBe(154);
     expect(nodes.some(n=>n.text?.includes("REQ-098"))).toBe(false);
   }
+  const archived=flatten(project(await load(15),15,{archivedRequest:"yes",deviceStation:"03",devicePump:"01"},shared));
+  expect(archived.some(n=>n.name==="live:followRequest")).toBe(true);
+  expect(archived.some(n=>n.name?.startsWith("→34"))).toBe(false);
+});
+
+test("request workspace shows both roles the same status and changes whose turn it is",async()=>{
+  const {requestState,RequestList}=await import("../src/RequestWorkspace");
+  const {createElement}=await import("react");
+  const {renderToStaticMarkup}=await import("react-dom/server");
+  const a=new Ledger("");
+  expect(a.apply(owner,"request","thanh",{station:"03",pump:"02",reason:"Tiếng rung"})).toBeUndefined();
+  const job=a.inbox(owner).jobs[0], assigned=a.inbox(lead).jobs[0];
+  expect(requestState(job,false).label).toBe(requestState(assigned,true).label);
+  expect(requestState(job,false).group).toBe("waiting");
+  expect(requestState(assigned,true).group).toBe("mine");
+  const html=renderToStaticMarkup(createElement(RequestList,{rows:[assigned],lead:true,
+    view:{group:"all",query:"tieng rung",scroll:0},open:()=>{},create:()=>{}}));
+  expect(html).toContain("Tiếng rung");
+  expect(html).toContain(assigned.id);
+  expect(html).not.toContain("Tạo yêu cầu mới");
+  expect(html).not.toContain("Phê duyệt");
+  expect(html).not.toContain("Từ chối");
+  expect(a.apply(lead,"approve","",{request:job.id})).toBeUndefined();
+  const approved=a.inbox(owner).jobs[0], reviewed=a.inbox(lead).shared.decisions[0];
+  expect(requestState(approved,false).label).toBe(requestState(reviewed,true).label);
+  expect(requestState(approved,false).group).toBe("mine");
+  expect(requestState(reviewed,true).group).toBe("waiting");
 });
 
 test("request workspace keeps notes and approvals attached to the chosen row", ()=>{

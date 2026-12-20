@@ -530,20 +530,6 @@
 .alarmRows[data-compact=true] {font-size:1em}
 .alarmRows[data-compact=true]>div {min-height:33%;font-size:1.1em}
 
-.requestList {height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);border-top:1px solid var(--ca8adb1);gap:.55em}
-.requestList header {display:flex;align-items:center;justify-content:space-between;padding-top:.8em}
-.requestList h2,.decision h2,.requestEmpty h2 {font-size:1.2em;font-weight:600;color:var(--c24272a)}
-.requestList h2 span {font-size:.85em;font-weight:400;color:var(--c4d5358)}
-.requestList header button {font-size:.92em}
-.requestList>div {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.requestList>div button {display:grid;grid-template-columns:1fr auto;gap:.15em .5em;align-items:center;width:100%;font-size:.95em;text-align:left;background:transparent;color:inherit;padding:.5em .85em;border-radius:.35em}
-.requestList>div button+button {border-top:1px solid var(--cd6d8da)}
-.requestList>div button span:nth-child(even) {text-align:right}
-.requestList>div button span:nth-child(n+3) {font-size:.94em;font-weight:400}
-.requestList>div button:is(:hover,[aria-pressed=true]) {background:var(--c2-info-bg);color:var(--c2-info);box-shadow:inset .22em 0 currentColor}
-.requestList button:focus-visible {outline:2px solid var(--c2-info);outline-offset:-2px}
-.requestReason {font-size:1.05em;font-weight:600;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere}
-.decision h2 {border-bottom:1px solid var(--ca8adb1);padding-bottom:1em}
-.decision p {padding:.6em 0;border-bottom:1px solid var(--cd6d8da)}
-.decision button {margin-top:1em}
-.requestEmpty {display:grid;place-content:center;text-align:center;height:100%}
+.requestDevice {display:grid;grid-template-columns:1fr 1fr;gap:.85em;align-items:start}
+.requestDevice label {display:grid;gap:.42em;color:var(--c4d5358);font-weight:600}
+.requestDevice select {height:auto}
