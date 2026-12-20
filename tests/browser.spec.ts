@@ -1004,6 +1004,29 @@ test("theme changes both ways without leaving the guide", async ({ page }) => {
   await page.reload();
   await expect(page).toHaveURL(/#\/1$/);
   await expect(page.locator("main")).toHaveAttribute("data-dark", "yes");
+  const contrast = await page.locator("main").evaluate(root => {
+    const ratio = (ink: string, paper: string) => {
+      const luminance = (rgb: string) => {
+        const [r, g, b] = (rgb.match(/\d+/g) ?? []).map(n => Number(n) / 255)
+          .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+        return .2126 * r + .7152 * g + .0722 * b;
+      };
+      const a = luminance(ink), b = luminance(paper);
+      return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    };
+    const pairs = [
+      ['[data-layer="Tiêu đề màn giám sát"] time', '[data-layer="Tiêu đề màn giám sát"]'],
+      ['[data-layer="02 / Thao tác"] > [aria-pressed="true"] > div', '[data-layer="02 / Thao tác"] > [aria-pressed="true"]'],
+      ['svg[role="img"] text', '[data-layer="02 / Thao tác"]'],
+    ];
+    return pairs.map(([label, background]) => {
+      const el = root.querySelector(label)!;
+      const style = getComputedStyle(el);
+      const surface = getComputedStyle(root.querySelector(background)!);
+      return ratio(el instanceof SVGElement ? style.fill : style.color, surface.backgroundColor);
+    });
+  });
+  expect(Math.min(...contrast)).toBeGreaterThanOrEqual(4.5);
   await page.goto("/#/8");
   await clickButton(page, "Dùng nền sáng");
   await expect(page.locator("main")).not.toHaveAttribute("data-dark", "yes");

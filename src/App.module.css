@@ -275,51 +275,77 @@
   margin-right: 10px;
 }
 
+:global(body):has(.stage[data-dark="yes"]) {
+  background: #141c24;
+}
 .stage[data-dark="yes"] {
   color-scheme: dark;
+  color: var(--c242729);
+  background: var(--cd6d8da);
   --button-bg: #245d83;
-  --toast-bg: #202326;
-  --cd6d8da: #202326;
-  --cf2f3f4: #292b2d;
-  --c242729: #e8e9ea;
-  --c24272a: #e8e9ea;
-  --c696f74: #c4c8cb;
-  --c4d5358: #c4c8cb;
-  --cffffff: #35383a;
-  --ca8adb1: #687983;
-  --ce9ebed: #404345;
-  --cf7f8fa: #303336;
-  --cfafbfc: #35383a;
-  --cdce9f1: #304555;
-  --cddeaf1: #304555;
-  --cdceaf2: #304555;
-  --cd7e8f2: #304555;
-  --ccce0ec: #304555;
-  --c205e84: #9acaf0;
-  --cf4e6bf: #493924;
-  --cf0e4c5: #493924;
-  --cf2e6c5: #493924;
-  --c805000: #ffd684;
-  --c705000: #ffd684;
-  --c17623c: #96e7bd;
-  --c17613c: #96e7bd;
+  --toast-bg: #202e3b;
+  --cd6d8da: #141c24;
+  --c292d30: #18232d;
+  --cf2f3f4: #1c2732;
+  --ce9ebed: #283745;
+  --cffffff: #253341;
+  --cfafbfc: #222f3c;
+  --c242729: #edf3f9;
+  --c24272a: var(--c242729);
+  --c696f74: #b6c6d6;
+  --c4d5358: #c8d5e1;
+  --c59636a: var(--c4d5358);
+  --c969fa5: var(--c696f74);
+  --ca8adb1: #758b9f;
+  --cdce9f1: #263f54;
+  --cddeaf1: var(--cdce9f1);
+  --cdceaf2: var(--cdce9f1);
+  --cd7e8f2: var(--cdce9f1);
+  --ccce0ec: var(--cdce9f1);
+  --cdeebf3: var(--cdce9f1);
+  --c205e84: #a9daff;
+  --c245d83: var(--c205e84);
+  --cf4e6bf: #46361f;
+  --cf0e4c5: var(--cf4e6bf);
+  --cf2e6c5: var(--cf4e6bf);
+  --c805000: #ffdb91;
+  --c705000: var(--c805000);
+  --c17623c: #9beac2;
+  --c17613c: var(--c17623c);
   --cd7ebde: #173f30;
-  --cdcece2: #173f30;
-  --cf2dadb: #482d30;
-  --cab2029: #ffa6a8;
-  --c8b4200: #ffc078;
-  --c5b4878: #d3c8ed;
-  --ce6dff0: #3e354f;
-  --cdae0e3: #404345;
-  --ccfd4d7: #404345;
-  --cd6e3e5: #374d52;
-  --cdeebf3: #304555;
-  --c245d83: #9acaf0;
+  --cdcece2: var(--cd7ebde);
+  --cf2dadb: #49282f;
+  --cf5dddd: var(--cf2dadb);
+  --cab2029: #ffb4b9;
+  --ca1292b: var(--cab2029);
+  --c8b4200: #ffca92;
+  --c5b4878: #dec9ff;
+  --ce6dff0: #392f4b;
+  --cdae0e3: #354656;
+  --ccfd4d7: #354656;
+  --cd6e3e5: #324954;
+  --c2-chart-band: #344c60;
+  --c2-chart-grid: #647f96;
+  --c2-chart-label: var(--c4d5358);
 }
-.stage[data-dark="yes"] [data-layer="Thanh điều hành / C2"] {
-  --cffffff: #ffffff;
-  --cd6d8da: #d6d8da;
-  --cf2f3f4: #f2f3f4;
+
+.stage[data-dark="yes"] [data-layer="caseDisabled"] {
+  opacity: 1;
+  color: var(--c696f74);
+  background: var(--ce9ebed);
+  border: 1px dashed var(--ca8adb1);
+}
+.stage[data-dark="yes"] :is(input, textarea)::placeholder {
+  color: var(--c696f74);
+  opacity: 1;
+}
+.stage[data-dark="yes"] option {
+  background: var(--cfafbfc);
+  color: var(--c242729);
+}
+.stage[data-dark="yes"] :is(button, select, input, textarea, [role="button"]):focus-visible {
+  outline: 2px solid #b5e1ff;
+  outline-offset: -2px;
 }
 
 .sim {
@@ -383,7 +409,7 @@
   --c2-error-bg: #4c272a;
   --c2-error: #ffbab5;
   --c2-muted-bg: #333b43;
-  --c2-muted: #c8d2dc;
+  --c2-muted: #cedbe7;
   --c2-track: #495969;
 }
 

@@ -92,6 +92,13 @@ function feedback(node: Item, parent: Item) {
   }
 }
 
+const darkFills: Record<string, string> = {
+  "var(--c205e84)": "#205e84",
+  "var(--c17623c)": "#17623c",
+  "var(--c805000)": "#805000",
+  "var(--ca1292b)": "#a1292b",
+};
+
 function Layer({
   node,
   parent,
@@ -104,6 +111,21 @@ function Layer({
   ops: Operations;
 }) {
   const style = { ...panelStyles[node.style], ...area } as CSSProperties;
+  if (ops.data.dark === "yes") {
+    // Exported colors can be both ink and paint. Keep solid controls dark
+    // when the same token is brightened for labels on a dark surface.
+    if (style.color === "var(--cf2f3f4)" || style.color === "var(--cf7f8fa)")
+      style.color = "var(--c242729)";
+    if (style.backgroundColor) {
+      const solid = darkFills[style.backgroundColor];
+      if (solid) style.backgroundColor = solid;
+    }
+    if (node.style === 123 || node.style === 458) {
+      style.opacity = 1;
+      style.backgroundColor = "var(--cfafbfc)";
+      style.boxShadow = "inset 0 0 0 1px var(--ca8adb1)";
+    }
+  }
   const props = ops.bind(node, parent);
   if (props.hidden) return null;
   if (node.name?.startsWith("live:"))

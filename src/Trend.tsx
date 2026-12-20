@@ -92,6 +92,7 @@ export function Trend({
       data-layer={config.caption}
       aria-label={signal + " · " + range}
       role="img"
+      fill="var(--c2-chart-label, #000)"
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -115,14 +116,14 @@ export function Trend({
       }}
     >
       {!compact && (
-        <text x="0" y="29" fill="#242729" fontSize="19" fontWeight="600">
+        <text x="0" y="29" fill="var(--c242729)" fontSize="19" fontWeight="600">
           {config.caption}
         </text>
       )}
-      <rect x="58" y="175" width="746" height="58" fill="#d8e2e7" />
+      <rect x="58" y="175" width="746" height="58" fill="var(--c2-chart-band, #d8e2e7)" />
       {[min, (min + max) / 2, max].map((v) => (
         <g key={v}>
-          <path d={"M58 " + y(v) + "h746"} stroke="#a8adb1" />
+          <path d={"M58 " + y(v) + "h746"} stroke="var(--c2-chart-grid, #a8adb1)" />
           <text x="6" y={y(v) + 5}>
             {fmt(v)}
           </text>
@@ -221,7 +222,7 @@ export function Trend({
       <text x="32" y="388">
         {unit}
       </text>
-      <rect x="120" y="374" width="24" height="14" fill="#d8e2e7" />
+      <rect x="120" y="374" width="24" height="14" fill="var(--c2-chart-band, #d8e2e7)" />
       <text x="154" y="388">
         Vùng tham chiếu
       </text>
