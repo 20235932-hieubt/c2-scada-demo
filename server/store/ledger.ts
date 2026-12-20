@@ -492,6 +492,35 @@ export class Ledger {
       ].join(" · "),
     );
   }
+  // This read-only projection never changes the actionable job list or work focus.
+  private leadView(p: Profile): NonNullable<Shared["leadView"]> {
+    const shift = this.shift;
+    const fields = shift.fields;
+    const handovers: NonNullable<Shared["leadView"]>["handovers"] = [...this.data.received];
+    if (shift.recipient && !shift.accepted) {
+      handovers.unshift({
+        id: fields.shiftId, sender: fields.shiftFrom, recipient: fields.shiftTo,
+        at: Number(fields.shiftTime) || 0, note: fields.shiftNote, pending: true,
+        alarms: Object.values(this.data.alarmEvents ?? {}).filter(e => !e.clearedAt)
+          .map(e => "Trạm " + e.station + " · " + alarmNames[e.station]),
+        open: [
+          ...this.data.tickets.filter(t => t.status !== statuses.done)
+            .map(t => t.id + " · Trạm " + t.station + " · " + t.status),
+          ...this.workLines(),
+        ],
+      });
+    }
+    const reviews = this.jobs.filter(j => j.kind === "review").map(j => {
+      const f = j.state.fields;
+      return {
+        id: j.id, station: f.revStation, actor: f.revBy, at: Number(f.revAt) || 0,
+        reason: f.revReason, status: summarize(j, p).status, engineer: f.revEngineer,
+        lead: f.revLead, evidence: f.revEvidence, conclusion: f.revConclusion,
+        reply: f.revReply, ticket: f.revTicket,
+      };
+    });
+    return { handovers, reviews };
+  }
   inbox(p: Profile) {
     this.tick();
     const copy = Object.assign(new Shift(), structuredClone(this.shift)),
@@ -559,6 +588,7 @@ export class Ledger {
       shared: {
         ...this.data,
         simulation: this.simulation,
+        leadView: p.role === "lead" ? this.leadView(p) : undefined,
         decisions:
           p.role === "lead"
             ? this.jobs

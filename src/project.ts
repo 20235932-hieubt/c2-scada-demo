@@ -1066,6 +1066,13 @@ export function project(
         { name: "live:alarms", style: 0, x: 40, y: 94, w: 1840, h: 880 },
       ];
     }
+    if (id === 90 || id === 91) {
+      root.name = id === 90 ? "90 · Giám sát bàn giao" : "91 · Giám sát rà soát nhiễu";
+      workspace.items = [...nav, {
+        name: id === 90 ? "live:leadHandovers" : "live:leadReviews",
+        x: 40, y: 94, w: 1840, h: 880, style: 0,
+      }];
+    }
     if(id===89) {
       root.name="89 · Danh sách sự cố";
       workspace.items=[...nav,{name:"live:incidents",style:0,x:40,y:94,w:1840,h:880}];

@@ -281,6 +281,7 @@ function Layer({
 }
 type View = { id: number; item: Item; monitor?: Item; requests?: Record<number,Item> };
 async function loadView(id: number, previous?: Item): Promise<View> {
+  if (id === 90 || id === 91) return { ...await loadView(id === 90 ? 21 : 29, previous), id };
   if (id === 89) return {...await loadView(17,previous),id};
   if (id === 87) return {...await loadView(13,previous),id};
   if (id === 88) {

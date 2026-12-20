@@ -82,7 +82,25 @@ export const scenarios = {
   timeout: "PLC quá hạn · Khóa bơm chờ xác minh",
   pair: "Tạo hai sự cố chờ tiếp nhận tại trạm 04 và 05",
 };
+export type LeadReview = {
+  id: string;
+  station: string;
+  actor: string;
+  at: number;
+  reason: string;
+  status: string;
+  engineer?: string;
+  lead?: string;
+  evidence?: string;
+  conclusion?: string;
+  reply?: string;
+  ticket?: string;
+};
 export type Shared = {
+  leadView?: {
+    handovers: (Receipt & { pending?: boolean })[];
+    reviews: LeadReview[];
+  };
   simulation?: {
     code: string;
     scenario?: keyof typeof scenarios;

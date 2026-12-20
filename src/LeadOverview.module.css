@@ -1,0 +1,68 @@
+.board {
+  display: grid;
+  grid-template-columns: 37fr 63fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 1.2em;
+  height: 100%;
+  color: var(--c242729);
+  font-variant-numeric: tabular-nums;
+}
+.board header, .list button > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8em;
+}
+.board > header, .empty { grid-column: 1 / -1; }
+.board h1 { font-size: 1.5em; font-weight: 600; }
+.board h2 { font-size: 1.18em; font-weight: 600; }
+.board header > span, .list time, .list small, .detail dt, .empty { color: var(--c2-muted); }
+.list, .detail, .empty {
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--ca8adb1);
+  border-radius: .65em;
+  background: var(--cfafbfc);
+}
+.empty { display: grid; place-items: center; }
+.board .list button {
+  display: grid;
+  width: 100%;
+  gap: .55em;
+  padding: 1em 1.2em;
+  text-align: left;
+  border-bottom: 1px solid var(--cd6d8da);
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
+}
+.board .list button:is(:hover,[aria-pressed="true"]) {
+  background: var(--c2-info-bg);
+  box-shadow: inset .22em 0 var(--c2-info);
+}
+.board button:focus-visible { outline: 2px solid var(--c2-info); outline-offset: -3px; }
+.list strong { color: var(--c2-info); }
+.list time, .list small { font-weight: 400; font-size: .92em; }
+.list small { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.board b {
+  border-radius: 2em;
+  padding: .25em .8em;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: .88em;
+  background: var(--c2-wait-bg);
+  color: var(--c2-wait);
+}
+.board b[data-done="true"] { color: var(--c2-ok); background: var(--c2-ok-bg); }
+.detail { display: flex; flex-direction: column; padding: 1.4em; }
+.detail dl { overflow: auto; margin: 1em 0; }
+.detail dl > div {
+  display: grid;
+  grid-template-columns: 12em 1fr;
+  gap: .8em;
+  padding: .95em 0;
+  border-top: 1px solid var(--cd6d8da);
+}
+.detail dd { white-space: pre-line; overflow-wrap: anywhere; }
+.detail footer { margin-top: auto; text-align: right; }
+.board footer button { background: #205e84; color: white; padding: .7em 1.25em; }

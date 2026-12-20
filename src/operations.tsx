@@ -11,6 +11,7 @@ import { RequestList, RequestHeading, RequestInfo, FollowRequest, type RequestVi
 import { roles, canView, allowed } from "./access";
 import { useContext, useRef } from "react";
 import Calendar from "./Calendar";
+import { LeadOverview } from "./LeadOverview";
 import { JournalFilter, type JournalAnchor } from "./JournalFilter";
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { Screen, useScreenNavigation } from "./display";
@@ -561,6 +562,11 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         ? 17
         : base) + p;
     const result: Binding = { title };
+    if (profile?.role === "lead") {
+      if (name === "→21 | Bàn giao") return { title, click: () => go(90) };
+      if (name === "→29 | Rà soát nhiễu" || name.startsWith("→review |"))
+        return { title, click: () => go(91) };
+    }
     if (profile && /^→[ps][1-6] \| Bơm 0[12]$/.test(name)) {
       const signal="Áp suất "+title;
       return {
@@ -1770,6 +1776,11 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       onChange={e=>update({["signal:"+station]:e.target.value})}>
       {["Áp suất Bơm 01","Áp suất Bơm 02","Áp suất đường xả chung","Lưu lượng","Mực nước"].map(v=><option key={v}>{v}</option>)}
     </select>;
+    if (kind === "leadHandovers" || kind === "leadReviews") {
+      if (profile?.role !== "lead") return null;
+      return <LeadOverview key={kind} reviews={kind === "leadReviews"} view={shared?.leadView}
+        jobs={jobs} open={pickJob} />;
+    }
     if(kind==="incidents" && profile) return <IncidentList profile={profile} tickets={shared?.tickets??[]}
       view={incidentFilters.current} open={t=>void showCase(t)}/>;
     if(kind==="incidentHeading" && ticket) return <IncidentHeading ticket={ticket} back={()=>go(89)}/>;

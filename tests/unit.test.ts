@@ -1031,3 +1031,32 @@ test("overview keeps the alarm strip and list when station 03 recovers", async (
     if (next) events[next].clearedAt = Date.now();
   }
 });
+
+test("lead supervision is independent of handover and review action permissions", () => {
+  const ledger = new Ledger("");
+  const engineer = actor("bao", "engineer");
+  const view = (p: Profile) => ledger.inbox(p).shared.leadView!;
+  expect(view(lead)).toEqual({ handovers: [], reviews: [] });
+  for (const id of [90, 91]) {
+    expect(visible("lead", ledger.inbox(lead), id)).toBe(true);
+    expect(visible("operator", ledger.inbox(owner), id)).toBe(false);
+  }
+  expect(view(owner)).toBeUndefined();
+  expect(view(engineer)).toBeUndefined();
+  expect(ledger.apply(owner, "handover", "van", { note: "Kiểm tra áp suất" })).toBeUndefined();
+  expect(view(lead).handovers[0]).toMatchObject({ pending: true, note: "Kiểm tra áp suất" });
+  expect(ledger.apply(lead, "receive", "", {})).toBeTruthy();
+  expect(ledger.apply(other, "receive", "", {})).toBeUndefined();
+  expect(view(deputy).handovers).toHaveLength(1);
+  expect(view(lead).handovers[0].pending).toBeUndefined();
+  expect(ledger.apply(lead, "handover", "van", { note: "test" })).toBeTruthy();
+  expect(ledger.apply(owner, "review", "", { station: "05", reason: "Tín hiệu dao động" })).toBeUndefined();
+  const review = view(lead).reviews[0].id;
+  expect(view(lead).reviews[0].status).toBe("Chờ kỹ sư");
+  expect(ledger.apply(engineer, "inspect", "ha", { review, evidence: "mẫu", conclusion: "kiểm tra" })).toBeUndefined();
+  expect(view(lead).reviews[0].status).toBe("Chờ trưởng ca");
+  expect(ledger.apply(lead, "selectWork", "", { id: review })).toBeTruthy();
+  expect(ledger.apply(lead, "conclude", "", { review, reply: "test" })).toBeTruthy();
+  expect(ledger.apply(deputy, "conclude", "", { review, reply: "đã xem" })).toBeUndefined();
+  expect(view(lead).reviews[0]).toMatchObject({ status: "Đã phản hồi", reply: "đã xem" });
+});

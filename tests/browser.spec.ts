@@ -1179,3 +1179,13 @@ test("alarm filters preserve the history and open the current critical alarm", a
     await expect(page.locator("main")).toHaveAttribute("data-screen", /^0[67]/);
   } else await expect(urgent).toHaveCount(0);
 });
+
+test("lead can always open both supervision tabs without operator controls", async ({ page }) => {
+  await sign(page, "thanh");
+  const pane = page.locator('[data-pane="workspace"]');
+  for (const label of ["Bàn giao", "Rà soát nhiễu"]) {
+    await pane.getByRole("button", { name: label, exact: true }).click();
+    await expect(pane.getByRole("heading", { name: label, exact: true })).toBeVisible();
+    await expect(pane.getByRole("button", { name: /Gửi bàn giao|Xác nhận nhận ca|Thu hồi phiếu|Gửi rà soát/ })).toHaveCount(0);
+  }
+});
