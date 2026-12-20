@@ -6,6 +6,7 @@ import {
   clock,
   today,
   stations,
+  stationSignal,
   alarmNames,
   type Shared,
   type Job,
@@ -396,6 +397,25 @@ function equipment(
             ? "Đã dừng"
             : "Đang chạy");
 }
+// The exported diagram embeds the selection frame inside pump 02.
+// Move that same frame on the cloned scene without changing the equipment state.
+function focusPump(workspace: Item, signal: string) {
+  const controls=flatten(workspace).filter(n=>/^→[ps][1-6] \| Bơm 0[12]$/.test(n.name??""));
+  const frame=controls.flatMap(n=>n.items??[]).find(n=>n.name==="Bơm đang chọn");
+  for(const n of controls) {
+    const label=n.items?.find(child=>/^Bơm 0[12]$/.test(child.text??""));
+    if(!label || !n.items) continue;
+    const active=signal==="Áp suất "+label.text;
+    if (n.style===73 || n.style===75) {
+      n.style=active?75:73;
+      label.style=active?76:74;
+    } else if (frame) {
+      n.items=n.items.filter(child=>child!==frame);
+      label.style=active?66:61;
+      if(active) n.items.unshift({...frame,x:label.x,y:label.y,w:label.w,h:label.h});
+    }
+  }
+}
 export function project(
   source: Item,
   id: number,
@@ -432,6 +452,7 @@ export function project(
     d = { ...d, createStation: id === 78 ? "03" : "05" };
   const code =
     stations[id] || (id === 9 ? d["9Trạm"]?.slice(-2) : d.station) || "03";
+  if ([1,2,3,80,81,82,84].includes(id)) focusPump(right,stationSignal(code,d));
   if (id === 9 && diagram?.name === "Sơ đồ và số đo / Trạm " + code) {
     const slot = flatten(right).find((n) =>
       n.name?.startsWith("Sơ đồ và số đo / Trạm"),

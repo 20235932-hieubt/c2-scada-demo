@@ -818,3 +818,38 @@ test("incident workspace renders only visible rows and preserves selection durin
   const steps=renderToStaticMarkup(createElement(IncidentSteps,{ticket:t}));
   expect(steps.match(/<li /g)).toHaveLength(3);
 });
+
+test("pump focus follows the signal across all six stations including stopped and disconnected pumps",async()=>{
+  const {load,flatten}=await import("../src/model");
+  const {project}=await import("../src/project");
+  const {stations,stationSignal}=await import("../src/records");
+  const shared=new Ledger("").inbox(owner).shared;
+  for(const id of [1,80,2,3,81,82,84]){
+    const template=await load(id);
+    const code=stations[id];
+    shared.stopped=id===84?["03-01"]:[];
+    for(const selected of ["01","02","","01"]){
+      const signal=selected?"Áp suất Bơm "+selected:"Lưu lượng";
+      const values={["signal:"+code]:signal};
+      const nodes=flatten(project(template,id,values,shared));
+      const pumps=nodes.filter(n=>n.name?.match(/^→[ps]\d \| Bơm 0[12]$/));
+      expect(pumps).toHaveLength(4);
+      expect(stationSignal(code,values)).toBe(signal);
+      expect(nodes.filter(n=>n.name==="Bơm đang chọn")).toHaveLength(selected?1:0);
+      for(const pump of pumps){
+        const on=!!selected && pump.name!.endsWith(selected);
+        if(pump.h===42){
+          expect(pump.style).toBe(on?75:73);
+          expect(pump.items![0].style).toBe(on?76:74);
+        } else {
+          expect(pump.items!.some(c=>c.name==="Bơm đang chọn")).toBe(on);
+          expect(pump.items!.find(c=>c.text?.startsWith("Bơm "))?.style).toBe(on?66:61);
+          if(id===3) expect(pump.items!.some(c=>c.text==="Chưa rõ")).toBe(true);
+          if(id===84 && pump.name!.endsWith("01")) expect(pump.items!.some(c=>c.text==="Đã dừng")).toBe(true);
+        }
+      }
+    }
+    const original=flatten(template).find(n=>n.items?.some(c=>c.name==="Bơm đang chọn"));
+    expect(original?.name).toContain("Bơm 02");
+  }
+});
