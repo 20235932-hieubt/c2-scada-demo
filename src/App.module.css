@@ -530,6 +530,52 @@
 .alarmRows[data-compact=true] {font-size:1em}
 .alarmRows[data-compact=true]>div {min-height:33%;font-size:1.1em}
 
+.caseControls {
+  height:100%;
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  gap:.7em;
+}
+.live .caseControls button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.5em;
+  height:calc(46 * var(--unit));
+  padding:0 .94em;
+  font-size:.95em;
+  font-weight:600;
+  white-space:nowrap;
+  border-radius:.5em;
+  border:1px solid var(--ca8adb1);
+  background:var(--cfafbfc);
+  color:var(--c2-info);
+  box-shadow:none;
+}
+.caseControls svg {
+  width:1.15em;
+  height:1.15em;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linejoin:round;
+  stroke-linecap:round;
+}
+.live .caseControls button:enabled:hover {
+  border-color:currentColor;
+  background:var(--c2-info-bg);
+}
+.caseControls button:focus-visible { outline:2px solid currentColor; outline-offset:-3px }
+.live .caseControls button:disabled {
+  color:var(--c696f74);
+  border-color:var(--cd6d8da);
+  background:transparent;
+  cursor:not-allowed;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .caseControls button {transition:background-color 150ms ease,border-color 150ms ease}
+}
 .requestDevice {display:grid;grid-template-columns:1fr 1fr;gap:.85em;align-items:start}
 .requestDevice label {display:grid;gap:.42em;color:var(--c4d5358);font-weight:600}
 .requestDevice select {height:auto}
