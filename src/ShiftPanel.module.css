@@ -74,41 +74,24 @@
   color: var(--c2-error, #a52b29);
 }
 
-.panel form > label:has(input[type="checkbox"]) {
-  display: flex;
-  align-items: flex-start;
-  gap: .75rem;
-  padding: .875rem 1rem;
-  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
-  border-radius: .75rem;
-  background-color: color-mix(in srgb, currentColor 4%, transparent);
-  line-height: 1.5;
-  font-weight: 500;
-  cursor: pointer;
-}
-.panel form > label input[type="checkbox"] {
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-  margin: .18em 0 0;
-  padding: 0;
-  accent-color: #165989;
-}
-.panel form > label:has(input[type="checkbox"]:checked) {
-  background-color: color-mix(in srgb, #28a070 10%, transparent);
-  border-color: color-mix(in srgb, #28a070 48%, transparent);
-}
-.panel form > label:has(input[type="checkbox"]:focus-visible),
 .panel form button:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
-.panel form > label:has(input[type="checkbox"]:disabled),
 .panel form button:disabled {
   cursor: not-allowed;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .panel form > label:has(input[type="checkbox"]) {
-    transition: background-color 160ms ease-out, border-color 160ms ease-out;
-  }
+.panel[data-finish] {
+  width: min(460px, 94vw);
+  padding: 24px;
+  border-radius: 14px;
+  box-shadow: 0 12px 36px #142a4026;
+}
+.panel[data-finish] form { gap: 10px }
+.panel[data-finish] footer { margin-top: 14px }
+.panel[data-finish] button {
+  border-radius: 8px;
+  min-width: 88px;
+  text-align: center;
+  font-weight: 600;
 }

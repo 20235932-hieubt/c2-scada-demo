@@ -90,7 +90,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       "Đổi người xử lý",
       "Nhận việc",
       "Lịch sử hồ sơ",
-      "Xác minh kết quả",
+      "Xác nhận hoàn thành",
       "Đối soát PLC mô phỏng",
     ].includes(name)
       ? caseKey
@@ -1404,13 +1404,15 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         const result =
           id === 75 ? w.fields.caseResult : readField("Nội dung cập nhật");
         if (!result?.trim()) return notify("Nhập nội dung cập nhật");
-        if (finish && ticket && (!ticket.command || ticket.readback)) {
+        if (finish) {
+          if (!ticket) return notify("Không tìm thấy hồ sơ sự cố.");
+          if (ticket.command && !ticket.readback)
+            return notify("Cần lưu kết quả và đối soát PLC trước khi hoàn thành.");
           setPendingText(result);
-          openPanel("Xác minh kết quả");
+          openPanel("Xác nhận hoàn thành");
           return;
         }
-        if (await permit(finish ? "finish" : "update", undefined, { result }))
-          go(finish ? 20 : 75);
+        if (await permit("update", undefined, { result })) go(75);
         return;
       }
       if (

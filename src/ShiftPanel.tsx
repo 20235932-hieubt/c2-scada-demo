@@ -12,7 +12,7 @@ import ui from "./ShiftPanel.module.css";
 export type Panel =
   | "Nhận việc"
   | "Chuyển cấp"
-  | "Xác minh kết quả"
+  | "Xác nhận hoàn thành"
   | "Kết luận rà soát"
   | "Công việc của tôi"
   | "Trưởng ca trực"
@@ -87,7 +87,7 @@ export function ShiftPanel({
       ? "takeCase"
       : panel === "Chuyển cấp"
         ? "escalate"
-        : panel === "Xác minh kết quả"
+        : panel === "Xác nhận hoàn thành"
           ? "finish"
           : panel === "Kết luận rà soát"
             ? "conclude"
@@ -107,7 +107,7 @@ export function ShiftPanel({
   const labels: Values = {
     takeCase: "Xác nhận nhận việc",
     escalate: "Ghi nhật ký",
-    finish: "Xác minh và đóng phiếu",
+    finish: "Xác nhận",
     conclude: "Gửi phản hồi",
     acceptDuty: "Xác nhận nhận trực",
     cancelDuty: "Hủy giao trực",
@@ -130,7 +130,12 @@ export function ShiftPanel({
       ref={dialog}
       className={ui.panel}
       aria-label={panel}
-      onCancel={close}
+      aria-describedby={action === "finish" ? "finish-question" : undefined}
+      data-finish={action === "finish" || undefined}
+      onCancel={(e) => {
+        if (waiting && action === "finish") e.preventDefault();
+        else close();
+      }}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
     >
@@ -149,7 +154,7 @@ export function ShiftPanel({
               ...values,
               review: fields.revId || "",
               ...(action === "finish"
-                ? { result: pendingText }
+                ? { result: pendingText, resolution: "resolved" }
                 : action === "conclude"
                   ? { reply: pendingText }
                   : {}),
@@ -179,29 +184,9 @@ export function ShiftPanel({
           </p>
         )}
         {action === "finish" && (
-          <>
-            <p>
-              {ticket?.id} · {pendingText}
-            </p>
-            <label>
-              Nguồn báo cáo hiện trường
-              <input
-                required
-                name="source"
-                placeholder="Người báo, kênh hoặc mã biên bản"
-              />
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                required
-                name="resolution"
-                value="resolved"
-              />{" "}
-              Đã xác minh sự cố được khắc phục
-            </label>
-            <p>Nếu chưa xác minh, quay lại và lưu cập nhật.</p>
-          </>
+          <p id="finish-question">
+            Bạn xác nhận đã xử lý xong sự cố <strong>{ticket?.id}</strong> tại Trạm {ticket?.station}?
+          </p>
         )}
         {action === "conclude" && (
           <>
@@ -440,12 +425,12 @@ export function ShiftPanel({
         )}
         {notice && <p role="status">{notice}</p>}
         <footer>
-          <button type="button" onClick={close}>
-            Đóng
+          <button type="button" onClick={close} disabled={action === "finish" && waiting}>
+            {action === "finish" ? "Hủy" : "Đóng"}
           </button>
           {action && (
             <button type="submit" disabled={waiting}>
-              {labels[action]}
+              {action === "finish" && waiting ? "Đang xác nhận…" : labels[action]}
             </button>
           )}
         </footer>

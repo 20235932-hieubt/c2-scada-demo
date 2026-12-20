@@ -917,9 +917,8 @@ export class Ledger {
         }
         if (a === "update" && t.assignee === p.user) t.takenBy = p.user;
         if (a === "finish" && (!t.command || t.readback)) {
-          if (f.resolution !== "resolved" || !f.source?.trim())
-            return "Cần xác minh đã khắc phục và ghi nguồn báo cáo.";
-          t.source = f.source.trim();
+          if (f.resolution !== "resolved")
+            return "Cần xác nhận đã hoàn thành xử lý sự cố.";
           t.verifiedBy = p.user;
         }
         if (a === "reassign") {
@@ -1086,12 +1085,7 @@ export class Ledger {
         ) {
           source.recoverAt = now + 10000;
         }
-        detail =
-          a === "finish"
-            ? ticket.result + " · Nguồn: " + ticket.source
-            : a === "assign"
-              ? ticket.worker
-              : ticket.result || ticket.description;
+        detail = a === "assign" ? ticket.worker : ticket.result || ticket.description;
         if (a === "create" && (ticket.alarmId || ticket.command))
           detail +=
             " · " + (ticket.alarmId || ticket.command) + " · " + ticket.device;
