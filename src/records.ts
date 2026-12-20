@@ -89,7 +89,6 @@ export type Shared = {
     run?: string;
   };
   alarmEvents?: Record<string, AlarmEvent>;
-  nextAlarmAt?: number;
   alarmHistory?: AlarmEvent[];
   workItems?: HandoverWork[];
   decisions?: Job[];

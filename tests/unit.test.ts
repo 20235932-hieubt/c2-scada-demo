@@ -669,22 +669,54 @@ test("scenario permissions, multiple runs and isolated rollback", () => {
   }
 });
 
-test("one random alarm per shared demo interval, capped at five without creating tickets", () => {
-  const l = new Ledger("");
+test("fixed demo keeps one alarm per type and never spawns on a timer", () => {
+  const l = Ledger.restore(demoShift().ledger);
+  l.enableFixedDemo();
   const start = Date.now();
-  const count = () => Object.values(l.data.alarmEvents!).filter(e => !e.clearedAt).length;
-  const tickets = l.data.tickets.length;
-  l.enableDemoClock();
-  l.tick(start);
-  l.tick(start + 19999);
-  expect(count()).toBe(3);
-  l.tick(start + 20000);
-  l.tick(start + 20000);
-  expect(count()).toBe(4);
-  l.tick(start + 40000);
-  l.tick(start + 60000);
-  expect(count()).toBe(5);
-  expect(l.data.tickets).toHaveLength(tickets);
+  const before = structuredClone(l.data);
+  const events = l.data.alarmEvents!;
+  expect(Object.keys(events).sort()).toEqual(["03", "04", "05"]);
+  expect(events["03"].device).toBe("Bơm 02");
+  expect(events["04"].device).toBe("PLC trạm");
+  expect(events["05"].device).toBe("Cảm biến mức");
+  for (const elapsed of [0, 19999, 20000, 20000, 40000, 60000, 86400000])
+    l.tick(start + elapsed);
+  expect(l.data).toEqual(before);
+});
+
+test("old random demo is converted once without resetting tickets or receipts", () => {
+  const l = new Ledger("");
+  const now = Date.now();
+  const events = l.data.alarmEvents!;
+  Object.assign(l.data, { nextAlarmAt: now + 20000 });
+  events["01"] = { id: "old-01", station: "01", device: "Bơm 02", occurredAt: now - 5000 };
+  events["06"] = { id: "old-06", station: "06", device: "Bơm 02", occurredAt: now - 4000 };
+  l.data.ack["01"] = { by: "Vân", at: now - 1000 };
+  l.data.ack["03"] = { by: "Cường", at: now - 1000 };
+  const old = events["04"].id;
+  events["04"].clearedAt = now - 2000;
+  const tickets = structuredClone(l.data.tickets);
+  const critical = structuredClone(events["03"]);
+  l.enableFixedDemo();
+  expect(l.data).not.toHaveProperty("nextAlarmAt");
+  expect(Object.keys(events).sort()).toEqual(["03", "04", "05"]);
+  expect(events["03"]).toEqual(critical);
+  expect(events["04"].id).not.toBe(old);
+  expect(events["04"].clearedAt).toBeUndefined();
+  expect(l.data.ack).toEqual({ "03": { by: "Cường", at: now - 1000 } });
+  expect(l.data.alarmHistory).toHaveLength(3);
+  expect(l.data.alarmHistory?.find(e => e.id === "old-01")?.acknowledgedAt).toBe(now - 1000);
+  expect(l.data.tickets).toEqual(tickets);
+  events["04"].recoverAt = now + 10000;
+  l.tick(now + 9999);
+  expect(l.data.alarmEvents!["04"].clearedAt).toBeUndefined();
+  l.tick(now + 10000);
+  const snapshot = JSON.parse(JSON.stringify(l.snapshot()));
+  const restored = Ledger.restore(structuredClone(snapshot));
+  restored.enableFixedDemo();
+  restored.tick(now + 86400000);
+  expect(restored.data.alarmEvents!["04"].clearedAt).toBe(now + 10000);
+  expect(restored.data).toEqual(snapshot.data);
 });
 
 test("request workspace separates the read-only queue from detail controls", async ()=>{

@@ -61,6 +61,12 @@ const statuses = {
   done: "Đã xử lý",
 };
 const stationCodes = ["01", "02", "03", "04", "05", "06"];
+const demoAlarms = [
+  { station: "03", device: "Bơm 02", age: 60000 },
+  { station: "04", device: "PLC trạm", age: 240000 },
+  { station: "05", device: "Cảm biến mức", age: 8 * 3600000 + 60000 },
+];
+
 export class Ledger {
   shift = new Shift();
   data = empty();
@@ -248,17 +254,13 @@ export class Ledger {
     } else {
       const start = this.data.started;
       this.data.alarmEvents = Object.fromEntries(
-        [
-          ["03", "Bơm 02"],
-          ["04", "PLC trạm"],
-          ["05", "Cảm biến mức"],
-        ].map(([station, device], i) => [
+        demoAlarms.map(({ station, device, age }) => [
           station,
           {
             station,
             device,
             id: "AL-" + station + "-" + start,
-            occurredAt: start - [60000, 240000, 8 * 3600000 + 60000][i],
+            occurredAt: start - age,
           },
         ]),
       );
@@ -351,14 +353,40 @@ export class Ledger {
       }
     }
   }
-  private demoClock = false;
-  enableDemoClock() {
-    this.demoClock = true;
+  private demoMode = false;
+  enableFixedDemo() {
+    this.demoMode = true;
+    const data = this.data;
+    // Only the old random demo stored a deadline. Consume it once, so a
+    // repaired alarm stays cleared on later requests and server restarts.
+    if (!("nextAlarmAt" in data)) return;
+    delete data.nextAlarmAt;
+    const now = Date.now();
+    const events: NonNullable<Shared["alarmEvents"]> = data.alarmEvents ?? {};
+    data.alarmEvents = events;
+    for (const [station, event] of Object.entries(events)) {
+      if (demoAlarms.some(a => a.station === station) && !event.clearedAt) continue;
+      const archived = { ...event, clearedAt: event.clearedAt ?? now };
+      archived.acknowledgedAt ??= data.ack[station]?.at;
+      delete archived.recoverAt;
+      (data.alarmHistory ??= []).push(archived);
+      delete data.ack[station];
+      delete events[station];
+    }
+    for (const { station, device } of demoAlarms) {
+      if (events[station]) continue;
+      const id = "AL-" + station + "-demo-" + now;
+      events[station] = { station, device, id, occurredAt: now };
+      delete data.ack[station];
+      this.log({ at: now, actor: "Mô phỏng", station, action: "Phát sinh cảnh báo",
+        ref: id, result: alarmNames[station], detail: device });
+    }
+    data.version++;
   }
   tick(now = Date.now()) {
     const events: NonNullable<Shared["alarmEvents"]> = this.data.alarmEvents ?? {};
     const due = Object.values(events).some(e => e.recoverAt && e.recoverAt <= now);
-    if (due || (this.demoClock && (this.data.nextAlarmAt ?? 0) <= now)) {
+    if (due) {
       this.transact((): undefined => {
         const data: Shared = this.data;
         const live: NonNullable<Shared["alarmEvents"]> = data.alarmEvents ?? {};
@@ -376,23 +404,6 @@ export class Ledger {
             action:"Tín hiệu mô phỏng trở lại bình thường", ref:event.id,
             result:"Đã khắc phục", detail:event.device});
         }
-        if (!this.demoClock || (data.nextAlarmAt ?? 0) > now) return;
-        const next = data.nextAlarmAt;
-        data.nextAlarmAt = next && now - next < 20000 ? next + 20000 : now + 20000;
-        if (!next || now - next >= 20000) return;
-        const openEvents = Object.values(live).filter(e => !e.clearedAt);
-        if (openEvents.length >= 5) return;
-        const choices = stationCodes.filter(k => (!live[k] || live[k].clearedAt) &&
-          !data.stopped.includes(pumpKey(k,"02")) && !data.unverified?.includes(pumpKey(k,"02")));
-        if (!choices.length) return;
-        const station = choices[Math.floor(Math.random() * choices.length)];
-        if (live[station]) (data.alarmHistory ??= []).push(live[station]);
-        delete data.ack[station];
-        const device = station === "04" ? "PLC trạm" : station === "05" ? "Cảm biến mức" : "Bơm 02";
-        const id = "AL-" + station + "-" + next;
-        live[station] = { station, device, id, occurredAt: next };
-        this.log({at:next, actor:"Mô phỏng", station, action:"Phát sinh cảnh báo", ref:id,
-          result:alarmNames[station], detail:device});
         return undefined;
       });
     }
@@ -650,7 +661,7 @@ export class Ledger {
       if (station && !stationCodes.includes(station))
         return "Trạm không hợp lệ.";
       if (!["01", "02"].includes(pump)) return "Bơm không hợp lệ.";
-      if (this.demoClock && (a === "create" || (a === "conclude" && f.decision === "real")) &&
+      if (this.demoMode && (a === "create" || (a === "conclude" && f.decision === "real")) &&
           d.tickets.filter(t=>t.status !== statuses.done).length >= 5)
         return "Đã có 5 hồ sơ mở. Hoàn thành một hồ sơ trước khi lập mới.";
       const duty = d.duty!;

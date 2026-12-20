@@ -120,7 +120,7 @@ export default async function handler(
         prior ? structuredClone(prior.ledger) : undefined,
       );
       if (process.env.MONGODB_URI && process.env.MONGODB_DB === demoDatabase)
-        shift.enableDemoClock();
+        shift.enableFixedDemo();
       const state: CloudContext = {
         shift,
         sessions: new Map(),
