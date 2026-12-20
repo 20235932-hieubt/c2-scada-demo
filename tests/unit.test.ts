@@ -145,7 +145,7 @@ test("handover keeps a snapshot when status changes", () => {
   a.apply(lead, "assign", "lan", {});
   a.apply(lead, "finish", "", {
     resolution: "resolved",
-    source: "BB-01",
+
     result: "done",
   });
   expect(a.data.received[0]).toEqual(original);
@@ -166,7 +166,7 @@ test("multiple cases have independent assignment, selection and revision", () =>
   expect(
     a.apply(deputy, "finish", "", {
       resolution: "resolved",
-      source: "BB-01",
+
       ticket: "INC-103",
       revision: "0",
       result: "cũ",
@@ -175,7 +175,7 @@ test("multiple cases have independent assignment, selection and revision", () =>
   expect(
     a.apply(deputy, "finish", "", {
       resolution: "resolved",
-      source: "BB-01",
+
       ticket: "INC-103",
       revision: "1",
       result: "không phụ trách",
@@ -186,7 +186,7 @@ test("multiple cases have independent assignment, selection and revision", () =>
   expect(
     a.apply(duty, "finish", "", {
       resolution: "resolved",
-      source: "BB-01",
+
       ticket: "INC-103",
       revision: "1",
       result: "đã xử lý",
@@ -301,7 +301,7 @@ test("role restrictions and scoped technician assignment survive unrelated new c
   expect(
     a.apply(lan, "finish", "", {
       resolution: "resolved",
-      source: "BB-01",
+
       result: "xong",
     }),
   ).toBeTruthy();
@@ -342,7 +342,7 @@ test("new duty requires acceptance and preserves named decisions and old assigne
   expect(
     l.apply(lead, "finish", "", {
       resolution: "resolved",
-      source: "BB-01",
+
       result: "Cũ",
     }),
   ).toBeTruthy();
@@ -412,7 +412,7 @@ test("timeout cannot be closed prematurely, unavailable readings keep lock, veri
     expect(
       l.apply(lead, "finish", "", {
         resolution: "resolved",
-        source: "BB-01",
+
         result: "Chưa có dữ liệu",
       }),
     ).toBeTruthy();
@@ -431,7 +431,7 @@ test("timeout cannot be closed prematurely, unavailable readings keep lock, veri
     expect(
       l.apply(lead, "finish", "", {
         resolution: "resolved",
-        source: "BB-01",
+
         result: "Đã đối soát",
       }),
     ).toBeUndefined();
@@ -524,7 +524,7 @@ test.each(["confirmed", "rejected", "timeout"])(
     if (mode === "timeout") expect(restored.data.unverified).toContain("03-02");
   },
 );
-test("incomplete evidence keeps review open and case needs source", () => {
+test("incomplete evidence keeps review open and case needs confirmation", () => {
   const l = new Ledger("");
   l.apply(lead, "assign", "lan", {});
   expect(
@@ -587,7 +587,7 @@ test("a linked alarm stays active until every linked incident is verified", () =
         ticket,
         result: "ok",
         resolution: "resolved",
-        source: "BB01",
+
       }),
     ).toBeUndefined();
   }
@@ -852,4 +852,28 @@ test("pump focus follows the signal across all six stations including stopped an
     const original=flatten(template).find(n=>n.items?.some(c=>c.name==="Bơm đang chọn"));
     expect(original?.name).toContain("Bơm 02");
   }
+});
+
+test("completion popup has only cancel and confirm and records the result without a source",async()=>{
+  const {createElement}=await import("react");
+  const {renderToStaticMarkup}=await import("react-dom/server");
+  const {ShiftPanel}=await import("../src/ShiftPanel");
+  const l=new Ledger("");
+  expect(l.apply(lead,"assign","lan",{})).toBeUndefined();
+  const inbox=l.inbox(lead);
+  const ticket=inbox.shared.active;
+  const result="Đã xử lý xong";
+  const html=renderToStaticMarkup(createElement(ShiftPanel,{
+    panel:"Xác nhận hoàn thành",account:lead,inbox,shared:inbox.shared,data:{},notice:"",
+    pendingText:result,save:async()=>false,open:()=>{},openJob:()=>{},jump:()=>{},close:()=>{}
+  }));
+  expect(html).toContain(ticket);
+  expect(html).toContain("Hủy");
+  expect(html).toContain(">Xác nhận</button>");
+  expect(html.match(/<button/g)).toHaveLength(2);
+  expect(html).not.toMatch(/<input|<textarea|<select|Nguồn báo cáo/);
+  expect(l.apply(lead,"finish","",{ticket,result})).toBeTruthy();
+  expect(l.apply(lead,"finish","",{ticket,result,resolution:"resolved"})).toBeUndefined();
+  expect(l.data.tickets.find(t=>t.id===ticket)).toMatchObject({status:"Đã xử lý",verifiedBy:lead.user,result});
+  expect(l.data.logs.find(e=>e.ref===ticket && e.result==="Đã xử lý")?.detail).toBe(result);
 });

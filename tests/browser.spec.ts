@@ -142,9 +142,9 @@ for (const [id, steps] of Object.entries({
         .last()
         .click();
       if (step === "Xác nhận hoàn thành") {
-        await page.locator('input[name="source"]').fill("BB01");
-        await page.getByRole("checkbox").check();
-        await page.getByText("Xác minh và đóng phiếu", { exact: true }).click();
+        const popup=page.getByRole("dialog",{name:"Xác nhận hoàn thành"});
+        await expect(popup.locator("input, textarea, select")).toHaveCount(0);
+        await popup.getByRole("button",{name:"Xác nhận",exact:true}).click();
       }
       if (step !== "Chọn người tiếp nhận")
         await expect.poll(() => page.url(), { timeout: 3000 }).not.toBe(before);
@@ -480,7 +480,7 @@ test("operator creates and tracks while only the assignee updates", async ({
   await sign(page, "cuong");
   await page.goto("/#/78");
   const checkSteps = async (view: Page, completed: number) => {
-    const bar = view.locator('[data-layer^="Tiến trình /"]');
+    const bar = view.locator('[data-layer^="Tiến trình /"],ol[aria-label="Tiến trình sự cố"]');
     await expect(bar).toHaveText(
       ["Lập sự cố", "Tiếp nhận", "Xử lý và hoàn thành"]
         .map((name, i) => (i < completed ? "✓" : String(i + 1)) + name)
@@ -491,7 +491,7 @@ test("operator creates and tracks while only the assignee updates", async ({
   await page.locator("textarea").fill("Áp suất cần kiểm tra");
   await page.getByRole("button", { name: "Gửi sự cố", exact: true }).click();
   await expect(page).toHaveURL(/76$/);
-  await expect(page.getByText("Theo dõi sự cố", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region",{name:"Thông tin sự cố"})).toBeVisible();
   await checkSteps(page, 1);
   await expect(
     page.getByRole("button", { name: "Tiếp nhận và phân công" }),
@@ -526,9 +526,13 @@ test("operator creates and tracks while only the assignee updates", async ({
     await expect(lead).toHaveURL(/75$/);
     await checkSteps(lead, 2);
     await lead.getByRole("button", { name: "Xác nhận hoàn thành" }).click();
-    await lead.locator('input[name="source"]').fill("BB01");
-    await lead.getByRole("checkbox").check();
-    await lead.getByText("Xác minh và đóng phiếu", { exact: true }).click();
+    const popup=lead.getByRole("dialog",{name:"Xác nhận hoàn thành"});
+    await expect(popup.locator("input, textarea, select")).toHaveCount(0);
+    await popup.getByRole("button",{name:"Hủy"}).click();
+    await expect(popup).toHaveCount(0);
+    await expect(lead).toHaveURL(/75$/);
+    await lead.getByRole("button",{name:"Xác nhận hoàn thành",exact:true}).click();
+    await popup.getByRole("button",{name:"Xác nhận",exact:true}).click();
     await expect(lead).toHaveURL(/20$/);
     await expect(page).toHaveURL(/77$/);
     await checkSteps(page, 3);
