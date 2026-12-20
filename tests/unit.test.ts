@@ -939,7 +939,14 @@ test("SCADA time keeps alarm seconds and the actual completion interval across m
   shared.alarmEvents!["03"].occurredAt=Date.parse("2026-12-13T20:02:39Z");
   const station=flatten(project(await load(2),2,{},shared));
   expect(station.some(n=>n.text?.includes("Áp suất cao") && n.text.endsWith("03:02:39"))).toBe(true);
-  expect(station.some(n=>n.text==="03:02:39" && n.w>=90)).toBe(true);
+  const {MonitorAlarms} = await import("../src/AlarmWorkspace");
+  const {createElement} = await import("react");
+  const {renderToStaticMarkup} = await import("react-dom/server");
+  expect(station.some(n => n.name === "live:monitorBanner")).toBe(true);
+  const html = renderToStaticMarkup(createElement(MonitorAlarms, {
+    active: [shared.alarmEvents!["03"]], shared, open: () => {}, banner: true, english: false,
+  }));
+  expect(html).toContain("<time>03:02:39</time>");
   expect(station.some(n=>n.text==="03:03:09")).toBe(true);
 });
 test("SCADA time displays seconds on trend ticks and handover receipts",async()=>{
@@ -1000,5 +1007,27 @@ test("station actions and readings follow the current alarm through recovery", a
           expect(flatten(right).some(n => n.text === "6,2 bar" || n.text === "2,8 m")).toBe(false);
       }
     }
+  }
+});
+
+test("overview keeps the alarm strip and list when station 03 recovers", async () => {
+  const {load, flatten} = await import("../src/model");
+  const {project} = await import("../src/project");
+  const {MonitorAlarms} = await import("../src/AlarmWorkspace");
+  const {createElement} = await import("react");
+  const {renderToStaticMarkup} = await import("react-dom/server");
+  const shared = new Ledger("").data;
+  const events = shared.alarmEvents!;
+  const scene = await load(1);
+  for (const next of ["03", "05", "04", ""]) {
+    const monitor = flatten(project(scene, 1, {}, shared).items![0]);
+    for (const name of ["live:monitorBanner","live:monitor"])
+      expect(monitor.filter(n => n.name === name)).toHaveLength(1);
+    const active = ["03","05","04"].map(k => events[k]).filter(e => !e.clearedAt);
+    const html = renderToStaticMarkup(createElement(MonitorAlarms, {
+      active, shared, open: () => {}, banner: true, english: false,
+    }));
+    expect(html).toContain(next ? "Xem cảnh báo Trạm " + next : "Không có cảnh báo hiện hành.");
+    if (next) events[next].clearedAt = Date.now();
   }
 });

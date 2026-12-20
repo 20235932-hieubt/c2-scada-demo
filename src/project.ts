@@ -42,6 +42,13 @@ function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
     events?.[k]?.acknowledgedAt == null).length;
   for (const n of flatten(root)) {
     if (n.items?.some(c=>c.name?.includes("C2 / Dòng cảnh báo")) && n.w>=1800) {
+      // The exported top strip is a sample bound to station 03. Replace it
+      // before filtering station-specific links so recovery cannot hide it.
+      const strip = n.items.find(c => c.y === 64 && c.w === 1920 && c.name?.startsWith("→a3 |"));
+      if (strip) {
+        strip.name = "live:monitorBanner";
+        delete strip.items;
+      }
       n.items=n.items.filter(c=>!c.name?.includes("C2 / Dòng cảnh báo"));
       n.items.push({name:"live:monitor",style:0,x:32,y:804,w:1856,h:218});
     }

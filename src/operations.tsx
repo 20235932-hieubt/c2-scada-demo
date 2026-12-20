@@ -18,7 +18,7 @@ import { useForm } from "react-hook-form";
 import { flatten, label, type Item } from "./model";
 import { menus, routes, origins, menuKey } from "./routes";
 import { login, read, save, download, outcomes, type Values } from "./service";
-import { AlarmWorkspace } from "./AlarmWorkspace";
+import { AlarmWorkspace, MonitorAlarms } from "./AlarmWorkspace";
 import css from "./App.module.css";
 type Popup = {
   x: number;
@@ -1762,7 +1762,10 @@ export function useOperations(route: number, source?: Item, navigating = false, 
   }
   function renderLive(kind: string) {
     const active = Object.values<import("./records").AlarmEvent>(shared?.alarmEvents ?? auth.overview?.alarmEvents ?? {})
-      .filter(e=>!e.clearedAt).sort((a,b)=>Number(b.station==="03")-Number(a.station==="03") || b.occurredAt-a.occurredAt);
+      .filter(e=>!e.clearedAt).sort((a,b) =>
+        Number(b.station==="03") - Number(a.station==="03") ||
+        Number(a.station==="04") - Number(b.station==="04") ||
+        b.occurredAt - a.occurredAt);
     if(kind==="signal") return <select aria-label="Tín hiệu" value={trend?.signal}
       onChange={e=>update({["signal:"+station]:e.target.value})}>
       {["Áp suất Bơm 01","Áp suất Bơm 02","Áp suất đường xả chung","Lưu lượng","Mực nước"].map(v=><option key={v}>{v}</option>)}
@@ -1833,7 +1836,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     const openAlarm = (event: import("./records").AlarmEvent) => {
       const k = event.station;
       if (!profile) return showDetail([
-        "Trạm " + k + " · " + alarmNames[k], clock(event.occurredAt),
+        "Trạm " + k + " · " + event.device + " · " + alarmNames[k], clock(event.occurredAt),
         "Chỉ xem. Đăng nhập để thao tác.",
       ]);
       const ack = event.acknowledgedAt != null || (shared ? shared.ack[k] : auth.overview?.acknowledged.includes(k));
@@ -1851,17 +1854,8 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         journal={() => go(routes.history)}
       />;
     }
-    return <div className={css.alarmRows} data-compact={kind==="monitor"}>
-      {!active.length && <p>Không có cảnh báo hiện hành.</p>}
-      {active.map(e=>{
-        const k=e.station, ack=e.acknowledgedAt != null || (shared ? shared.ack[k] : auth.overview?.acknowledged.includes(k));
-        return <div key={e.id} data-layer={"→a"+Number(k)+" | C2 / Dòng cảnh báo"}><button onClick={() => openAlarm(e)}><b>{k==="03"?"▲ Khẩn cấp":k==="04"?"■ Trung bình":"◆ Cao"}</b>
-          <span>{clock(e.occurredAt)}</span><span>Trạm {k} / {e.device}</span>
-          <strong>{alarmNames[k]}</strong></button>
-          {e.recoverAt ? "Chờ phục hồi" : ack ? "Đã nhận" : "Chưa nhận"}
-        </div>
-      })}
-    </div>;
+    return <MonitorAlarms active={active} shared={shared} open={openAlarm}
+      acknowledged={auth.overview?.acknowledged} banner={kind === "monitorBanner"} english={id === 28} />;
   }
   return {
     renderLive,

@@ -16,9 +16,10 @@ function priority(station: string) {
   return ["high", "◆", "Cao"];
 }
 
-function alarmState(event: AlarmEvent, shared?: Shared) {
+function alarmState(event: AlarmEvent, shared?: Shared, acknowledged?: string[]) {
   if (event.recoverAt) return "Chờ phục hồi";
-  return shared?.ack[event.station] || event.acknowledgedAt != null ? "Đã nhận" : "Chưa nhận";
+  const received = shared ? shared.ack[event.station] : acknowledged?.includes(event.station);
+  return received || event.acknowledgedAt != null ? "Đã nhận" : "Chưa nhận";
 }
 
 function receiptHistory(shared?: Shared) {
@@ -129,6 +130,46 @@ export function AlarmWorkspace({ active, shared, open, accept, journal }: Props)
             </table>
           </div>}
       </div>
+    </div>
+  );
+}
+
+export function MonitorAlarms({ active, shared, open, acknowledged, banner, english }:
+  Pick<Props, "active" | "shared" | "open"> & {
+    acknowledged?: string[];
+    banner: boolean;
+    english: boolean;
+  }) {
+  const state = (event: AlarmEvent) => alarmState(event, shared, acknowledged);
+  const pending = active.filter(e => state(e) === "Chưa nhận").length;
+  const title = banner ? "Cảnh báo ưu tiên" : "Cảnh báo hiện hành";
+  return (
+    <div className={css.monitor} data-banner={banner} role="region" aria-label={title}>
+      {!active.length && <p role="status">
+        {english ? "No active alarms" : "Không có cảnh báo hiện hành."}
+      </p>}
+      {(banner ? active.slice(0, 1) : active).map(event => {
+        const k = event.station;
+        const [tone, symbol, level] = priority(k);
+        const status = state(event);
+        const device = english ? k === "04" ? "PLC" : k === "05" ? "Level sensor" : "Pump 02" : event.device;
+        const label = english ? k === "04" ? "Connection lost" : k === "05" ? "High water level" : "High pressure" : alarmNames[k];
+        return (
+          <button type="button" key={event.id} onClick={() => open(event)}
+            data-layer={banner ? "Cảnh báo ưu tiên" : "→a" + Number(k) + " | C2 / Dòng cảnh báo"}
+            aria-label={english ? "View alarm Station " + k : "Xem cảnh báo Trạm " + k}>
+            <b data-level={tone}>{symbol} {english ? k === "03" ? "Critical" : k === "04" ? "Medium" : "High" : level}</b>
+            <time>{clock(event.occurredAt)}</time>
+            <span>{english ? "Station" : "Trạm"} {k} / {device}</span>
+            <strong>{label}</strong>
+            <span className={css.badge} data-state={status}>
+              {english ? event.recoverAt ? "Recovering" : status === "Đã nhận" ? "Acknowledged" : "Pending" : status}
+            </span>
+            <span>{banner ? pending + (english ? " unacknowledged" : " chưa nhận") : ""}</span>
+            <span>{english ? "View alarm" : "Xem cảnh báo"} ›</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -549,14 +549,8 @@
 }
 .live select {width:100%;height:100%;border:1px solid var(--ca8adb1)}
 .live button:hover,.live button[aria-pressed=true] {box-shadow:inset 0 0 0 2px currentColor}
-.live article,.alarmRows {border:1px solid var(--cd6d8da);border-radius:.7em;background:var(--cfafbfc);overflow:auto;height:100%;padding:1.35em}
+.live article {border:1px solid var(--cd6d8da);border-radius:.7em;background:var(--cfafbfc);overflow:auto;height:100%;padding:1.35em}
 .live p {margin:.7em 0;overflow-wrap:anywhere}
-.alarmRows {padding:0 .65em;font-size:.86em}
-.alarmRows>div {display:grid;grid-template-columns:1fr 8em;align-items:center;gap:.4em;min-height:20%;border-bottom:1px solid var(--cd6d8da)}
-.alarmRows button:first-child {display:flex;justify-content:space-between;align-items:center;gap:.4em;background:transparent;color:inherit;padding:.35em}
-.alarmRows button:first-child b {color:var(--c2-wait)}
-.alarmRows[data-compact=true] {font-size:1em}
-.alarmRows[data-compact=true]>div {min-height:33%;font-size:1.1em}
 
 .caseControls {
   height:100%;
@@ -637,4 +631,11 @@
 .stage [data-layer="02 / Thao tác"] [aria-expanded="true"] {
   outline: 2px solid var(--c2-info);
   outline-offset: -2px;
+}
+
+/* The full-size monitor frame creates a stacking context behind these grid cells. */
+.live[data-live="monitor"], .live[data-live="monitorBanner"] {
+  isolation: isolate;
+  z-index: 1;
+  overflow: hidden;
 }

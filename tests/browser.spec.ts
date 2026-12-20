@@ -1068,6 +1068,20 @@ test("monitor totals and visible alarm rows agree with the active source events"
     await expect(p.locator('[data-layer*="C2 / Dòng cảnh báo"]')).toHaveCount(
       active,
     );
+  const strip = left.locator('[data-live="monitorBanner"]');
+  const list = left.locator('[data-live="monitor"]');
+  await expect(strip).toBeVisible();
+  await expect(list).toBeVisible();
+  if (active) {
+    const highest = ["03", "05", "04"].find(k => alarmEvents[k] && !alarmEvents[k].clearedAt);
+    await expect(strip).toContainText("Trạm " + highest);
+    await expect(list.getByRole("button").first()).toContainText("Trạm " + highest);
+    await list.getByRole("button").first().click({trial:true});
+    await strip.getByRole("button").click({trial:true});
+  } else {
+    await expect(strip).toContainText("Không có cảnh báo hiện hành.");
+    await expect(list).toContainText("Không có cảnh báo hiện hành.");
+  }
   if (alarmEvents["03"].clearedAt)
     await expect(left.locator('[data-layer^="→s3 | C2"]')).toContainText(
       "Không cảnh báo",

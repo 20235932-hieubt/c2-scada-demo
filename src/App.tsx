@@ -129,7 +129,9 @@ function Layer({
   const props = ops.bind(node, parent);
   if (props.hidden) return null;
   if (node.name?.startsWith("live:"))
-    return <div style={area} className={css.live}>{ops.renderLive(node.name.slice(5))}</div>;
+    return <div style={area} className={css.live} data-live={node.name.slice(5)}>
+      {ops.renderLive(node.name.slice(5))}
+    </div>;
   if (node.image)
     return (
       <img
