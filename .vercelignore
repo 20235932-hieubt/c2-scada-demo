@@ -4,8 +4,7 @@
 .vercel
 node_modules
 dist
-tests/*
-!tests/unit.test.ts
+tests
 test-results
 playwright-report
 visual-results
