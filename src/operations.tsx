@@ -46,7 +46,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
       (id === 22 &&
         (w.shift === "sent" || (w.shift === "delivered" && !draft.recipient))));
   const [sending, setSending] = useState(false);
-  const [queue, setQueue] = useState(false);
+
   const busy = useRef(false);
   const shared = w?.shared;
   const sim = shared?.simulation;
@@ -251,7 +251,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
   const previousReview = useRef(w?.review);
   const priorCase = useRef({ id: shared?.active, status: w?.incident });
   const [detail, showDetail] = useState<string[]>();
-  const trend = [1, 2, 6, 7, 9, 12, 80, 81, 82, 83, 84].includes(id)
+  const trend = [1, 2, 3, 6, 7, 9, 12, 80, 81, 82, 83, 84].includes(id)
     ? {
         station,
         range: [6, 7, 83].includes(id) ? "10 phút" : data.range || "30 phút",
@@ -260,7 +260,8 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
             ? "Mực nước"
             : id === 9 || id === 12
               ? data["9Tín hiệu"] || "Áp suất Bơm 02"
-              : "Áp suất Bơm 02",
+              : data["signal:"+station] || (station==="05" ? "Mực nước" : "Áp suất Bơm 02"),
+        event: shared?.alarmEvents?.[station],
         compact: ![6, 7, 9, 12, 83].includes(id),
         clearedAt: shared?.alarmEvents?.[station]?.clearedAt,
       }
@@ -283,7 +284,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
   const formDuty = useRef(shared?.duty?.revision);
   useEffect(() => {
     formDuty.current = shared?.duty?.revision;
-    if (id !== 16) setQueue(false);
+
   }, [id]);
   const message = (e: unknown) =>
     notify(e instanceof Error ? e.message : "Không kết nối được máy chủ");
@@ -431,7 +432,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
           navigate("/" + stationRoute(data.deviceStation, shared));
           return;
         }
-        setQueue(false);
+
         setPreview(false);
         showDetail(undefined);
         setPopup(undefined);
@@ -546,8 +547,8 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
     if (name === "caseDisabled") return {};
     if (name.startsWith("caseAction:"))
       return { title: t, click: () => openPanel(t as Panel) };
-    if (profile && profile.role === "lead" && title === "Xin quyền" && n.items)
-      return { title, click: () => setQueue(true) };
+    if (profile && ["lead","operator"].includes(profile.role) && (title === "Xin quyền" || tag==="13" && n.y===0 && n.h===64) && n.items)
+      return { title, click: () => go(87) };
     if (t === "Báo cáo" && profile?.role !== "manager")
       return {
         field: (
@@ -868,7 +869,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
         title: "Tiếp nhận",
         value: "Tiếp nhận",
         click: () => {
-          void permit("ack", undefined, { station: "04" });
+          void permit("ack", undefined, { station: "04",alarmId:shared?.alarmEvents?.["04"]?.id || "" });
         },
       };
     if (
@@ -968,7 +969,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
         click: () =>
           showDetail(
             Object.entries(alarmNames)
-              .filter(([k]) => !shared?.alarmEvents?.[k]?.clearedAt)
+              .filter(([k]) => shared?.alarmEvents?.[k] && !shared.alarmEvents[k].clearedAt)
               .map(([k, v]) => "Trạm " + k + " · " + v)
               .concat("Chỉ hiển thị cảnh báo còn hiệu lực."),
           ),
@@ -1232,7 +1233,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
         const code = "0" + tag.slice(-1);
         if (
           !shared?.ack[code] &&
-          !(await permit("ack", undefined, { station: code }))
+          !(await permit("ack", undefined, { station: code, alarmId:shared?.alarmEvents?.[code]?.id || "" }))
         )
           return;
         if (code === "03") return go(7);
@@ -1268,7 +1269,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
         return update({ range: title });
       if (tag?.match(/^t[1-6]$/) || tag === "9") {
         update({ "9Trạm": "Trạm " + station, station });
-        return go(station === "04" ? 12 : 9);
+        return go(stationRoute(station,shared));
       }
       if (tag === "49" && title === "Bật") {
         update({ startStation: station, startPump: n.y > 160 ? "02" : "01" });
@@ -1357,8 +1358,8 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
             : station,
         );
       if (tag?.match(/^[ps][1-6]$/) && title.startsWith("Bơm ")) {
-        update({ "9Trạm": "Trạm " + station, "9Tín hiệu": "Áp suất " + title });
-        return go(station === "04" ? 12 : 9);
+        update({ ["signal:"+station]: "Áp suất " + title });
+        return go(stationRoute(station,shared));
       }
       if (tag === "audio") {
         if (!data.audio) {
@@ -1376,7 +1377,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
       if (tag === "roles" && profile) {
         const options: Panel[] = [];
         if (profile.role !== "manager") options.push("Công việc của tôi");
-        if (profile.role === "lead") options.push("Ghi nhận ngoại lệ");
+        if (profile.role === "lead") options.push("Trưởng ca trực","Ghi nhận ngoại lệ");
         return menu([...options, "Nhật ký thao tác", "Đăng xuất"], (v) => {
           if (options.includes(v as Panel)) return openPanel(v as Panel);
           if (v === "Đăng xuất") {
@@ -1398,11 +1399,8 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
         return field?.name ? fieldValue(field.name) : "";
       };
       if (name === "Tiếp nhận và phân công") {
-        const assignee = data.assignee?.startsWith("Bảo")
-          ? "bao"
-          : data.assignee?.startsWith("Lan")
-            ? "lan"
-            : "minh";
+        const assignee = data.assignee;
+        if (!["bao","minh","lan"].includes(assignee)) return notify("Chọn người xử lý");
         if (await permit("assign", assignee)) go(19);
         return;
       }
@@ -1685,7 +1683,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
           })
         ) {
           notify(tag === "15" ? "Đã phê duyệt." : "Đã từ chối.");
-          setQueue(true);
+          go(87);
         }
         return;
       }
@@ -1711,7 +1709,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
           })
         ) {
           notify("Đã chuyển trưởng ca xem xét.");
-          go(9);
+          go(stationRoute(station,shared));
         }
         return;
       }
@@ -1764,7 +1762,73 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
     };
     return result;
   }
+  function renderLive(kind: string) {
+    const active = Object.values(shared?.alarmEvents ?? auth.overview?.alarmEvents ?? {})
+      .filter(e=>!e.clearedAt).sort((a,b)=>Number(b.station==="03")-Number(a.station==="03") || b.occurredAt-a.occurredAt);
+    if(kind==="signal") return <select aria-label="Tín hiệu" value={trend?.signal}
+      onChange={e=>update({["signal:"+station]:e.target.value})}>
+      {["Áp suất Bơm 01","Áp suất Bơm 02","Áp suất đường xả chung","Lưu lượng","Mực nước"].map(v=><option key={v}>{v}</option>)}
+    </select>;
+    if(kind==="assignee") return <select aria-label="Người trực tiếp xử lý" value={data.assignee}
+      onChange={e=>update({["assignee:"+shared?.active]:e.target.value})}>
+      <option value="">Chọn người xử lý</option>
+      <option value="bao">Bảo · Kỹ sư tự động hóa</option>
+      <option value="minh">Minh · Bảo trì</option>
+      <option value="lan">Lan · Bảo trì</option>
+    </select>;
+    if(kind==="requests"){
+      const lead = profile?.role==="lead";
+      const pending=jobs.filter(j=>j.kind==="request");
+      const decisions=shared?.decisions??[];
+      const rows=[...pending,...decisions];
+      const selected=rows.find(j=>j.id===data.selectedRequest)??rows[0];
+      const event=shared?.logs.find(l=>l.ref===selected?.id && l.action===titles.request);
+      const list=(items:typeof rows)=>items.map(j=><button key={j.id} aria-pressed={selected?.id===j.id}
+        onClick={()=>update({selectedRequest:j.id})}>
+        <strong>{j.id} · Trạm {j.station} / Bơm {j.pump}</strong>
+        <span>{j.actor} · {j.status}</span>
+      </button>);
+      return <section className={css.requestDesk}>
+        <header><h1>Xin quyền</h1>{!lead && <button onClick={()=>void begin("request",station,
+          shared?.stopped.includes(station+"-01")?"02":"01")}>Tạo yêu cầu mới</button>}</header>
+        <article><h2>{lead?"Chờ phê duyệt":"Yêu cầu của tôi"} · {pending.length}</h2>
+          {pending.length?list(pending):<p>{lead?"Không còn yêu cầu chờ duyệt.":"Chưa có yêu cầu. Chọn Tạo yêu cầu mới để bắt đầu."}</p>}
+          {lead && <><h2>Đã xem xét · {decisions.length}</h2>{list(decisions)}</>}</article>
+        <article>{selected?<><h2>{selected.id} · {selected.status}</h2>
+          <h1>Trạm {selected.station} / Bơm {selected.pump}</h1>
+          <p>Người gửi · {selected.actor}{event && " · "+clock(event.at)+" · "+today(event.at)}</p>
+          <p>{event?.detail}</p>
+          {decisions.includes(selected)?<button onClick={()=>{
+            update({"16Hồ sơ":selected.id,"16Trạm":"","16Người thực hiện":"","16Từ ngày":today(event?.at??shared?.started),"16Đến ngày":today()});
+            go(16);
+          }}>Xem nhật ký</button>:<button onClick={()=>void pickJob(selected)}>{lead?"Xem xét yêu cầu":"Mở yêu cầu"}</button>}
+        </>:<p>Chưa có yêu cầu để hiển thị.</p>}</article>
+      </section>;
+    }
+    if(kind==="history") return <article><strong>Lịch sử tiếp nhận</strong>
+      {[...Object.values(shared?.alarmEvents??{}),...(shared?.alarmHistory??[])].map(e=>{
+        const ack=shared?.alarmEvents?.[e.station]?.id===e.id?shared?.ack[e.station]:undefined;
+        const at=e.acknowledgedAt??ack?.at;
+        return at?<p key={e.id}>Trạm {e.station} · {ack?.by??shared?.logs.find(l=>l.ref===e.id&&l.action===titles.ack)?.actor} · {clock(at)}</p>:null;
+      })}</article>;
+    return <section className={css.alarmRows} data-compact={kind==="monitor"}>
+      {!active.length && <p>Không có cảnh báo hiện hành.</p>}
+      {active.map(e=>{
+        const k=e.station, ack=shared?.ack[k]||auth.overview?.acknowledged.includes(k);
+        return <div key={e.id}><button onClick={()=>{
+          update({station:k,["signal:"+k]:k==="05"?"Mực nước":"Áp suất Bơm 02"});
+          go(k==="03"?(ack?7:6):k==="05"?83:stationRoute(k,shared));
+        }}><b>{k==="03"?"▲ Khẩn cấp":k==="04"?"■ Trung bình":"◆ Cao"}</b>
+          <span>{clock(e.occurredAt)}</span><span>Trạm {k} / {e.device}</span>
+          <strong>{alarmNames[k]}</strong></button>
+          {e.recoverAt?"Chờ phục hồi":ack?"Đã nhận":profile?.role==="operator"?
+            <button onClick={()=>void permit("ack",undefined,{station:k,alarmId:e.id})}>Tiếp nhận</button>:"Chưa nhận"}
+        </div>
+      })}
+    </section>;
+  }
   return {
+    renderLive,
     data,
     shared,
     overview: auth.overview,
@@ -1832,54 +1896,6 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
                 {sim.scenario ? "Xác nhận khôi phục" : "Chạy"}
               </button>
               <button onClick={() => setPreview(false)}>Hủy</button>
-            </article>
-          </div>
-        )}
-        {queue && profile?.role === "lead" && (
-          <div className={css.detail} role="dialog" aria-label="Xin quyền">
-            <article>
-              <p>Xin quyền</p>
-              <h3>Chờ phê duyệt</h3>
-              {!jobs.some((j) => j.kind === "request") && (
-                <p>Không còn yêu cầu chờ duyệt.</p>
-              )}
-              {jobs
-                .filter((j) => j.kind === "request")
-                .map((j) => (
-                  <button
-                    key={j.id}
-                    onClick={() => {
-                      setQueue(false);
-                      void pickJob(j);
-                    }}
-                  >
-                    {j.id} · Trạm {j.station} / Bơm {j.pump} · {j.actor}
-                  </button>
-                ))}
-              <h3>Đã xem xét · Chỉ đọc</h3>
-              {shared?.decisions?.map((j) => (
-                <p key={j.id}>
-                  {j.id} · Trạm {j.station} / Bơm {j.pump} · {j.actor} ·{" "}
-                  {j.status}{" "}
-                  <button
-                    onClick={() => {
-                      update({
-                        "16Hồ sơ": j.id,
-                        "16Trạm": "",
-                        "16Người thực hiện": "",
-                        "16Loại thao tác": "",
-                        "16Từ ngày": today(shared?.started),
-                        "16Đến ngày": today(),
-                      });
-                      setQueue(false);
-                      go(16);
-                    }}
-                  >
-                    Xem nhật ký
-                  </button>
-                </p>
-              ))}
-              <button onClick={() => setQueue(false)}>Đóng</button>
             </article>
           </div>
         )}

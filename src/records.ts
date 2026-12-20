@@ -24,6 +24,8 @@ export type AlarmEvent = {
   device: string;
   occurredAt: number;
   clearedAt?: number;
+  recoverAt?: number;
+  acknowledgedAt?: number;
 };
 export type Ticket = {
   alarmId?: string;
@@ -86,6 +88,8 @@ export type Shared = {
     run?: string;
   };
   alarmEvents?: Record<string, AlarmEvent>;
+  nextAlarmAt?: number;
+  alarmHistory?: AlarmEvent[];
   workItems?: HandoverWork[];
   decisions?: Job[];
   duty?: { current: string; next?: string; revision: number };
@@ -147,6 +151,9 @@ export const titles: Record<string, string> = {
   cancelDuty: "Hủy giao trực",
 };
 export const alarmNames: Record<string, string> = {
+  "01": "Áp suất cao",
+  "02": "Áp suất cao",
+  "06": "Áp suất cao",
   "03": "Áp suất cao",
   "05": "Mực nước cao",
   "04": "Mất kết nối",

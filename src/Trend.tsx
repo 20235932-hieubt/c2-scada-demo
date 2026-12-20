@@ -8,6 +8,7 @@ type Config = {
   compact: boolean;
   caption?: string;
   clearedAt?: number;
+  event?: import('./records').AlarmEvent;
 };
 const fmt = (v: number) => String(Math.round(v * 10) / 10).replace(".", ",");
 export function Trend({
@@ -28,7 +29,7 @@ export function Trend({
   const [bar, flow, level] = readings[station] || [];
   const water = signal === "Mực nước",
     volume = signal === "Lưu lượng",
-    high = !config.clearedAt && station === "03" && signal.endsWith("02");
+    high = !!config.event && !config.clearedAt && config.event.device === "Bơm 02" && signal.endsWith("02");
   const current = Number(
     (water
       ? config.clearedAt && station === "05"
@@ -51,13 +52,17 @@ export function Trend({
     y = (v: number) => 322 - ((v - min) * 256) / (max - min);
   const when = (i: number) => time - (120 - i) * span * 500;
   const values = Array.from({ length: 121 }, (_, i) => {
-    const age = ((120 - i) * span) / 120;
+    const at = when(i);
+    const event = config.event;
+    const abnormal = event && at >= event.occurredAt && (!event.clearedAt || at < event.clearedAt);
+    const value = event?.device === "Bơm 02" && signal.endsWith("02") ? (abnormal ? 6.2 : Number(bar?.replace(",","."))) :
+      station==="05" && water ? (abnormal ? 2.8 : 2.4) : current;
     const offset =
       Math.sin(when(i) / 13500 + Number(station)) * 0.07 +
       Math.cos(when(i) / 42100) * 0.05;
     return i === 120
       ? current
-      : (high && age > 1.2 ? 4.3 : current) + offset * (volume ? 32 : 1);
+      : value + offset * (volume ? 32 : 1);
   });
   // Fixed event times for the simulated station, shared across time ranges.
   const gap = station === "05" && water && !config.clearedAt;
@@ -206,7 +211,7 @@ export function Trend({
         </>
       ) : (
         <text x="300" y="188">
-          Thiếu dữ liệu từ 02:59
+          {config.event && !config.clearedAt ? "Thiếu dữ liệu từ "+clock(config.event.occurredAt) : "Chưa có số đo mới"}
         </text>
       )}
       <path d="M0 381h24" stroke={color} strokeWidth="3" />
