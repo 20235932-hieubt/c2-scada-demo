@@ -255,6 +255,7 @@ function Layer({
 }
 type View = { id: number; item: Item; monitor?: Item; requests?: Record<number,Item> };
 async function loadView(id: number, previous?: Item): Promise<View> {
+  if (id === 89) return {...await loadView(17,previous),id};
   if (id === 87) return {...await loadView(13,previous),id};
   if (id === 88) {
     // Keep the monitor in place and switch only the original request workspace.
@@ -275,6 +276,7 @@ const menus = new Set([
 export default function App() {
   const { id: current, display } = useContext(Screen);
   const target =
+    [66,67,68,69,70,71,72,73].includes(current) ? 89 :
     [9,10,11,12,33,34,58].includes(current) ? (current === 58 ? 16 : current === 12 ? 3 : 2) : display === "monitor" && current >= 33 && current <= 49 ? 1 : current;
   const [failed, setFailed] = useState(false);
   const [loaded, setScene] = useState<View>();

@@ -51,7 +51,7 @@ export function canView(role: Role, id: number) {
   return (
     Number.isInteger(id) &&
     id >= 1 &&
-    id <= 88 &&
+    id <= 89 &&
     (!restrictions[id] || restrictions[id].includes(role))
   );
 }

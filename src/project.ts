@@ -13,7 +13,7 @@ import {
   pumpKey,
 } from "./records";
 import { matchLog, type Values } from "./service";
-import { matches, report, scope, comparison } from "./analytics";
+import { report, scope, comparison } from "./analytics";
 function mergeIncidentSteps(bar: Item) {
   const parts = bar.items;
   if (!parts || parts[1]?.text !== "Lập sự cố" || parts[9]?.name !== "Hoàn thành")
@@ -213,70 +213,6 @@ function journal(n: Item, d: Values, s: Shared) {
     name: "Vùng cuộn / Nhật ký",
     items: rows,
   });
-}
-function cases(n: Item, d: Values, s: Shared) {
-  const template = n.items?.find((c) => c.name === "INC-103");
-  if (!template) return;
-  n.name = "Vùng cuộn / Sự cố";
-  n.items = s.tickets
-    .filter((t) => matches(t, d))
-    .map((t, i) => {
-      const row = structuredClone(template);
-      row.y = i * 140;
-      row.name = "ticket:" + t.id;
-      const cells = textNodes(row);
-      const labels = [
-        t.id,
-        "Trạm " +
-          t.station +
-          "   /   " +
-          (t.device ||
-            (t.station === "05"
-              ? "Cảm biến mức"
-              : t.station === "04"
-                ? "PLC trạm"
-                : "Bơm 02")),
-        t.command
-          ? "Chưa xác minh " + t.command
-          : alarmNames[t.station] || "Sự cố tại trạm",
-        "Lập lúc " +
-          today(t.at).slice(0, 5) +
-          "   " +
-          clock(t.at).slice(0, 5) +
-          "    ·    " +
-          t.owner,
-      ];
-      cells.forEach((c, j) => {
-        if (labels[j]) {
-          c.name = "Giá trị";
-          c.text = labels[j];
-          c.w = [110, 320, 590, 590][j];
-        }
-      });
-      for (const c of row.items || []) {
-        if (c.x === 465 && c.items) {
-          c.name = "Trạng thái hồ sơ";
-          const badge = textNodes(c)[0];
-          if (badge) {
-            badge.text = t.status;
-            badge.x = 10;
-            badge.w = 152;
-          }
-        }
-      }
-      if (t.id !== s.active)
-        row.items = row.items?.filter((x) => x.name !== "Đang xem");
-      return row;
-    });
-  if (!n.items.length)
-    n.items.push({
-      x: 18,
-      y: 20,
-      w: 580,
-      h: 32,
-      style: 130,
-      text: "Không tìm thấy sự cố phù hợp.",
-    });
 }
 function receipts(n: Item, d: Values, s: Shared) {
   if (n.name === "Phiếu đã xác nhận" && n.items?.length) {
@@ -688,7 +624,7 @@ export function project(
         c.text = "Nghi nhiễu (" + d.reviewCount + ")";
     }
     if (n.items?.some((c) => c.name === "Bản ghi 1")) journal(n, d, s);
-    if (n.name === "Kết quả lọc") cases(n, d, s);
+
     if (n.name === "Đối chiếu" && n.h > 500) {
       const rows = report(s, d);
       n.items!.slice(1).forEach((row, i) => fill(row, rows[i]));
@@ -964,26 +900,9 @@ export function project(
   const workspace = right.items?.find((x) => x.name === "02 / Thao tác");
   const chosen = s.tickets.find((x) => x.id === s.active);
   if (workspace?.items) {
-    const actions: string[] = [];
-    if ([17, 19, 20, 74, 75, 76, 77].includes(id) && chosen && !d.caseBlocked) {
-
-      if (chosen.status !== "Đã xử lý") {
-        if (d.take) actions.push("Nhận việc");
-      }
-    }
-
-    if (id === 26) actions.push("Số liệu hệ thống cũ");
-    actions.forEach((value, i) =>
-      workspace.items!.push({
-        x: 800 + i * 266,
-        y: id===26 ? 979 : 940,
-        w: 258,
-        h: 36,
-        text: value,
-        style: 130,
-        name: "caseAction:" + value,
-      }),
-    );
+    if (id === 26) workspace.items.push({
+      x:800, y:979, w:258, h:36, text:"Số liệu hệ thống cũ", style:130, name:"caseAction:Số liệu hệ thống cũ",
+    });
     if (id === 8) {
       workspace.items = workspace.items.filter(
         (n) =>
@@ -1112,6 +1031,10 @@ export function project(
         return c;
       }));
     }
+    if(id===89) {
+      root.name="89 · Danh sách sự cố";
+      workspace.items=[...nav,{name:"live:incidents",style:0,x:40,y:94,w:1840,h:880}];
+    }
     if(id===87 || id===88) {
       root.name=id===87?"87 · Danh sách xin quyền":"88 · Chi tiết xin quyền";
       workspace.items=[...nav,{name:id===87?"live:requests":"live:requestMissing",style:0,x:40,y:94,w:1840,h:880}];
@@ -1160,13 +1083,29 @@ export function project(
           }
           c.items.push({name:"live:caseControls",x:554,y:intake?290:253,w:526,h:54,style:0});
         }
-        if(chosen && [17,74,19,75,76,20,77].includes(id) && chosen.occurredAt){
-          const when=chosen.occurredAt;
-          c.items.push({x:32,y:79,w:1000,h:26,style:191,name:"Giá trị",text:"Phát sinh "+clock(when)+" · "+today(when)});
-        }
       }
       if(c.name==="Ưu tiên cao nhất trước") c.name="live:alarms";
       if(c.name==="Lịch sử tiếp nhận") c.name="live:history";
+    }
+    if ([17,19,20,74,75,76,77].includes(id) && chosen && !d.caseBlocked) {
+      const detail=workspace.items.find(n=>n.name==="Chi tiết hồ sơ");
+      if(detail?.items) {
+        const live=(name:string,x:number,y:number,w:number,h:number):Item=>({name:"live:"+name,x,y,w,h,style:0});
+        // Keep the original task controls, verification dialogs and history bindings.
+        detail.y=278;
+        detail.h=700;
+        detail.items=detail.items.filter(n=>n.y>=266 || n.name==="live:caseControls");
+        for(const n of detail.items) n.y-=90;
+        detail.items.unshift(live("incidentTeam",32,18,1048,140));
+        if(d.take && !d.supervise && chosen.status==="Đang xử lý") {
+          for (const field of detail.items) if (field.y>=176 && field.y<590) field.y+=60;
+          detail.items.push({x:810,y:166,w:270,h:48,text:"Nhận việc",style:130,name:"caseAction:Nhận việc"});
+        }
+        const info:Item={name:"Thông tin sự cố",style:detail.style,x:40,y:278,w:700,h:700,
+          items:[live("incidentInfo",30,26,640,648)]};
+        workspace.items=[...nav,live("incidentHeading",40,79,1840,61),
+          live("incidentSteps",40,154,1840,104),info,detail];
+      }
     }
   }
   return root;
