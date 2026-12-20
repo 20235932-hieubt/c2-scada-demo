@@ -106,8 +106,6 @@ function Layer({
   const style = { ...panelStyles[node.style], ...area } as CSSProperties;
   const props = ops.bind(node, parent);
   if (props.hidden) return null;
-  if (node.name?.startsWith("live:"))
-    return <div style={area} className={css.live}>{ops.renderLive(node.name.slice(5))}</div>;
   if (node.image)
     return (
       <img
@@ -255,7 +253,7 @@ function Layer({
 }
 type View = { id: number; item: Item; monitor?: Item };
 async function loadView(id: number, previous?: Item): Promise<View> {
-  const item = await load(id === 87 ? 13 : id);
+  const item = await load(id);
   if (item.w === 3840) return { id, item, monitor: item.items![0] };
   if (item.w !== 1920) return { id, item, monitor: previous };
   // Workflow details in Figma contain only the workspace. Keep the paired display mounted.
@@ -268,7 +266,7 @@ const menus = new Set([
 export default function App() {
   const { id: current, display } = useContext(Screen);
   const target =
-    [9,10,11,12,33,34,58].includes(current) ? (current === 58 ? 16 : current === 12 ? 3 : 2) : display === "monitor" && current >= 33 && current <= 49 ? 1 : current;
+    display === "monitor" && current >= 33 && current <= 49 ? 1 : current;
   const [failed, setFailed] = useState(false);
   const [loaded, setScene] = useState<View>();
   const last = useRef<View | undefined>(undefined);

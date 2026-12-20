@@ -33,13 +33,9 @@ function mergeIncidentSteps(bar: Item) {
 }
 
 function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
-  const active = Object.keys(events ?? {}).filter((k) => !events?.[k]?.clearedAt);
+  const active = Object.keys(alarmNames).filter((k) => !events?.[k]?.clearedAt);
   const pending = active.filter((k) => !ack.includes(k)).length;
   for (const n of flatten(root)) {
-    if (n.items?.some(c=>c.name?.includes("C2 / Dòng cảnh báo")) && n.w>=1800) {
-      n.items=n.items.filter(c=>!c.name?.includes("C2 / Dòng cảnh báo"));
-      n.items.push({name:"live:monitor",style:0,x:32,y:804,w:1856,h:218});
-    }
     if (n.items) {
       const site = n.name?.match(/^→s([345]) .*Thẻ trạm/)?.[1];
       if (site && events?.["0" + site]?.clearedAt) {
@@ -127,7 +123,6 @@ function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
       .replace(/^3 cảnh báo hiện hành/, active.length + " cảnh báo hiện hành")
       .replace(/^\d chưa nhận$/, pending + " chưa nhận")
       .replace(/^\d unacknowledged/, pending + " unacknowledged");
-    if (n.name === "live:monitor") continue;
     if (n.text.includes("13/12/2026") || n.text.includes("03:02:")) continue;
     const time = n.text.match(/(03:02|02:56|02:59)(?!:)/)?.[1];
     if (time) {
@@ -176,7 +171,7 @@ function journal(n: Item, d: Values, s: Shared) {
     .filter(({ row, day }) =>
       matchLog(
         textNodes(row).map((x) => x.text!),
-        {...d, "16Loại thao tác": ""},
+        d,
         day,
       ),
     )
@@ -493,7 +488,7 @@ export function project(
     if (slot)
       Object.assign(slot, structuredClone(diagram), { x: slot.x, y: slot.y });
   }
-  const count = Object.keys(s.alarmEvents ?? {}).filter(
+  const count = Object.keys(alarmNames).filter(
     (k) => !s.alarmEvents?.[k]?.clearedAt,
   ).length;
   const open = s.tickets.filter((t) => t.status !== "Đã xử lý");
@@ -759,10 +754,11 @@ export function project(
     }
     if (
       n.h === 470 &&
-      n.items && (n.items.some((c) => c.text === "Vùng tham chiếu") || n.name === "Áp suất Bơm 02")
+      n.items?.some((c) => c.text === "Vùng tham chiếu") &&
+      code !== "04"
     ) {
       n.items = [
-        {name:"live:signal",x:0,y:0,w:576,h:48,style:0}, ...n.items.slice(1,4),
+        ...n.items.slice(0, 4),
         {
           name: "Xu hướng theo thời gian",
           x: 0,
@@ -852,7 +848,7 @@ export function project(
             ? source.occurredAt
             : undefined;
         n.text = at
-          ? clock(at) + " · " + today(at)
+          ? clock(at).slice(0, 5) + " · " + today(at)
           : "Chưa xác định";
       }
     }
@@ -960,18 +956,18 @@ export function project(
   if (workspace?.items) {
     const actions: string[] = [];
     if ([17, 19, 20, 74, 75, 76, 77].includes(id) && chosen && !d.caseBlocked) {
-
+      actions.push("Lịch sử hồ sơ");
       if (chosen.status !== "Đã xử lý") {
         if (d.take) actions.push("Nhận việc");
         if (d.supervise) actions.push("Chuyển cấp", "Đổi người xử lý");
       }
     }
-
+    if (d.role === "lead") actions.push("Trưởng ca trực");
     if (id === 26) actions.push("Số liệu hệ thống cũ");
     actions.forEach((value, i) =>
       workspace.items!.push({
         x: 800 + i * 266,
-        y: 946,
+        y: 979,
         w: 258,
         h: 36,
         text: value,
@@ -1086,42 +1082,6 @@ export function project(
         ch.x = 0;
         ch.y = (40 - ch.h) / 2;
       }
-    }
-  }
-  if (workspace?.items) {
-    const nav = workspace.items.filter(c=>c.y===0 && c.h===64 && c.w===192 && c.x!==384).sort((a,b)=>a.x-b.x);
-    workspace.items = workspace.items.filter(c=>
-      !(c.y===0 && c.h===64 && c.x===384) &&
-      !/Mở biểu đồ|View trend/.test(c.name ?? "") &&
-      !(base===16 && (c.name==="Loại thao tác" || c.text==="Loại thao tác")));
-    nav.forEach((c,i)=>{
-      c.x=i*1920/9;
-      c.w=1920/9;
-      for(const ch of c.items ?? []) ch.x=(c.w-ch.w)/2;
-    });
-    if(id===87) workspace.items = [...nav, {name:"live:requests",style:0,x:40,y:96,w:1840,h:878}];
-    if(base===16) for(const c of workspace.items){
-      const index=[40,372,704,1036].indexOf(c.x);
-      if(index<0 || ![196,235].includes(c.y)) continue;
-      c.x=40+415*index;
-      if(c.y===235){
-        c.w=393;
-        for(const ch of c.items??[]) if(ch.x>240) ch.x+=83;
-      }
-    }
-    for(const c of workspace.items){
-      if(c.name==="Chi tiết hồ sơ" && c.items && !d.caseBlocked){
-        if([17,74].includes(id)){
-          c.items=c.items.filter(z=>z.y<350 || z.y>=680);
-          c.items.push({x:32,y:360,w:1048,h:66,name:"live:assignee",style:0});
-        }
-        if(chosen && [17,74,19,75,76,20,77].includes(id) && chosen.occurredAt){
-          const when=chosen.occurredAt;
-          c.items.push({x:32,y:79,w:1000,h:26,style:191,name:"Giá trị",text:"Phát sinh "+clock(when)+" · "+today(when)});
-        }
-      }
-      if(c.name==="Ưu tiên cao nhất trước") c.name="live:alarms";
-      if(c.name==="Lịch sử tiếp nhận") c.name="live:history";
     }
   }
   return root;
