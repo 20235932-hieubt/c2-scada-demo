@@ -11,7 +11,6 @@ import ui from "./ShiftPanel.module.css";
 
 export type Panel =
   | "Nhận việc"
-  | "Chuyển cấp"
   | "Xác nhận hoàn thành"
   | "Kết luận rà soát"
   | "Công việc của tôi"
@@ -85,9 +84,7 @@ export function ShiftPanel({
   const action =
     panel === "Nhận việc"
       ? "takeCase"
-      : panel === "Chuyển cấp"
-        ? "escalate"
-        : panel === "Xác nhận hoàn thành"
+      : panel === "Xác nhận hoàn thành"
           ? "finish"
           : panel === "Kết luận rà soát"
             ? "conclude"
@@ -106,7 +103,6 @@ export function ShiftPanel({
                         : "";
   const labels: Values = {
     takeCase: "Xác nhận nhận việc",
-    escalate: "Ghi nhật ký",
     finish: "Xác nhận",
     conclude: "Gửi phản hồi",
     acceptDuty: "Xác nhận nhận trực",
@@ -204,29 +200,6 @@ export function ShiftPanel({
                 <option value="accepted">Chấp thuận kết luận</option>
               </select>
             </label>
-          </>
-        )}
-        {action === "escalate" && (
-          <>
-            <p>{ticket?.id} · Chỉ ghi nhận thủ công. Không tự gửi thông báo.</p>
-            <label>
-              Người nhận
-              <select name="person" required defaultValue="">
-                <option value="" disabled>Chọn người nhận</option>
-                {["Bảo · Kỹ sư", "Lan · Bảo trì", "Minh · Bảo trì", "Hà · Trưởng ca", "Thành · Trưởng ca"]
-                  .filter(person=>!person.startsWith(account.name+" ·"))
-                  .map(person=><option key={person}>{person}</option>)}
-              </select>
-            </label>
-            <label>
-              Kênh và giờ liên hệ
-              <input required name="channel" />
-            </label>
-            <label>
-              Nội dung
-              <input required name="note" />
-            </label>
-
           </>
         )}
         {panel === "Công việc của tôi" && (

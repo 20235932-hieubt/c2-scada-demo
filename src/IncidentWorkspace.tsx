@@ -12,7 +12,7 @@ export type IncidentView = {
 export function emptyIncidentView(): IncidentView {
   return {group:"all",query:"",station:"",owner:"",status:"",period:"",start:"",end:"",scroll:0};
 }
-const groups=[["all","Tất cả"],["mine","Cần tôi xử lý"],["waiting","Đang theo dõi"],["done","Đã kết thúc"]];
+const groups=[["all","Tất cả"],["waiting","Đang theo dõi"],["done","Đã kết thúc"]];
 const fold=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replaceAll("đ","d");
 const localDate=(value:string)=>value.split("-").reverse().join("/");
 const device=(t:Ticket)=>t.device || (t.station==="05"?"Cảm biến mức":t.station==="04"?"PLC trạm":"Bơm 02");

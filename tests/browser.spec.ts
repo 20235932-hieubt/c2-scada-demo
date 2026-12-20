@@ -950,6 +950,9 @@ test("additional supervisor accepts the shift and assigns a job without changing
     await ha.getByLabel("Người trực tiếp xử lý").selectOption("minh");
     await clickButton(ha, "Tiếp nhận và phân công");
     await expect(ha).toHaveURL(/19$/);
+    await clickButton(ha, "Chuyển cấp");
+    await expect(ha.getByRole("button",{name:"Đã chuyển cấp",exact:true})).toBeDisabled();
+    await expect(ha.getByRole("dialog")).toHaveCount(0);
     await clickButton(ha, "Đổi người xử lý");
     await expect(ha.getByRole("dialog", {name:"Đổi người xử lý"})).toBeVisible();
     await ha.getByLabel("Người xử lý mới").selectOption("lan");

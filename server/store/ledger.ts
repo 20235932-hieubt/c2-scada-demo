@@ -992,10 +992,9 @@ export class Ledger {
             t.takenBy = p.user;
             detail = p.name;
           } else {
-            if (!f.person?.trim() || !f.channel?.trim() || !f.note?.trim())
-              return "Chọn người nhận, nhập kênh, giờ và nội dung.";
+            if (t.followUp) return "Sự cố đã được chuyển cấp.";
             result = "Đã ghi nhận chuyển cấp";
-            detail = [f.person, f.channel, f.note].join(" · ");
+            detail = "Đã chuyển cấp · " + p.name;
             t.followUp = detail;
           }
           t.revision = (t.revision || 0) + 1;

@@ -92,7 +92,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
   function openPanel(name: Panel) {
     notify("");
     panelCase.current = [
-      "Chuyển cấp",
       "Đổi người xử lý",
       "Nhận việc",
       "Lịch sử hồ sơ",
@@ -1818,11 +1817,15 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           </svg>
           Đổi người xử lý
         </button>
-        <button type="button" onClick={()=>openPanel("Chuyển cấp")}>
+        <button type="button" disabled={!!ticket.followUp}
+          title={ticket.followUp || "Ghi nhận chuyển cấp vào hồ sơ và nhật ký"}
+          onClick={async ()=>{
+            if (await permit("escalate")) notify("Đã ghi nhận chuyển cấp · "+ticket.id);
+          }}>
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <path d="m5 11 7-7 7 7M5 19l7-7 7 7"/>
           </svg>
-          Chuyển cấp
+          {ticket.followUp ? "Đã chuyển cấp" : "Chuyển cấp"}
         </button>
       </div>;
     }

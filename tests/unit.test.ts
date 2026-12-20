@@ -530,13 +530,16 @@ test("incomplete evidence keeps review open and case needs confirmation", () => 
   expect(
     l.apply(lead, "finish", "", { result: "Chưa nhận phản hồi" }),
   ).toBeTruthy();
-  expect(
-    l.apply(lead, "escalate", "", {
-      person: "Bảo",
-      channel: "Điện thoại · 09:00",
-      note: "Test",
-    }),
-  ).toBeUndefined();
+  const ticket = l.inbox(lead).shared.active;
+  const before = l.data.tickets.find(t=>t.id===ticket)!;
+  const revision = String(before.revision || 0);
+  expect(l.apply(lead,"escalate","",{ticket,revision})).toBeUndefined();
+  const after = l.data.tickets.find(t=>t.id===ticket)!;
+  expect(after.assignee).toBe(before.assignee);
+  expect(after.status).toBe(before.status);
+  expect(after.followUp).toContain("Đã chuyển cấp");
+  expect(l.apply(lead,"escalate","",{ticket,revision:String(after.revision)})).toBeTruthy();
+  expect(l.data.logs.filter(e=>e.ref===ticket && e.action==="Chuyển cấp")).toHaveLength(1);
   l.apply(owner, "review", "", { station: "05", reason: "Test" });
   const review = l.inbox(owner).fields.revId;
   l.apply(actor("bao", "engineer"), "inspect", "thanh", {
@@ -846,6 +849,8 @@ test("incident workspace renders only visible rows and preserves selection durin
   const html=renderToStaticMarkup(createElement(IncidentList,{tickets:[t],profile:lead,view,open:()=>{throw Error("Auto select")}}));
   expect(html).toContain(t.id);
   expect(html).toContain(t.description);
+  expect(html).not.toContain("Cần tôi xử lý");
+  expect(html).toContain("Đang theo dõi");
   for (const label of ["Đổi người xử lý","Chuyển cấp","Xác nhận hoàn thành","Tiếp nhận và phân công"]) expect(html).not.toContain(label);
   const steps=renderToStaticMarkup(createElement(IncidentSteps,{ticket:t}));
   expect(steps.match(/<li /g)).toHaveLength(3);
