@@ -15,7 +15,7 @@ export function LeadOverview({ reviews, view, jobs, open }: {
   const [selected, select] = useState("");
   const title = reviews ? "Rà soát nhiễu" : "Bàn giao";
   const rows = reviews ? (view?.reviews ?? []).map(r => ({
-    id: r.id, at: r.at, title: "Trạm " + r.station + " · " + r.actor,
+    id: r.id, at: r.at, title: "Trạm " + r.station + " · Người gắn cờ: " + r.actor,
     status: r.status, done: r.status === "Đã phản hồi",
     summary: r.reason, fields: [
       ["Người gắn cờ", r.actor], ["Lý do nghi nhiễu", r.reason],
@@ -25,8 +25,10 @@ export function LeadOverview({ reviews, view, jobs, open }: {
     ],
   })) : (view?.handovers ?? []).map(h => ({
     id: h.id || h.sender + "-" + h.at, at: h.at, title: h.sender + " → " + h.recipient,
-    status: h.pending ? "Chờ nhận" : "Đã nhận", done: !h.pending,
-    summary: h.note, fields: [
+    status: h.withdrawn ? "Đã thu hồi" : h.pending ? "Chờ nhận" : "Đã nhận", done: !h.pending,
+    summary: h.withdrawn ? "Đã thu hồi trước khi nhận" : h.note, fields: h.withdrawn ? [
+      ["Người gửi",h.sender],["Người nhận",h.recipient],["Thời gian thu hồi",when(h.at)],
+    ] : [
       ["Người gửi", h.sender], ["Người nhận", h.recipient],
       [h.pending ? "Thời gian gửi" : "Thời gian nhận", when(h.at)],
       ["Ghi chú bàn giao", h.note || "Không có ghi chú"],
@@ -41,7 +43,7 @@ export function LeadOverview({ reviews, view, jobs, open }: {
     <div className={css.board}>
       <header>
         <h1>{title}</h1>
-        <span>{pending} {reviews ? "đang rà soát" : "chờ nhận"} · {rows.length - pending} {reviews ? "đã phản hồi" : "đã nhận"}</span>
+        <span>{pending} {reviews ? "đang rà soát" : "chờ nhận"} · {rows.length - pending} {reviews ? "đã phản hồi" : "đã kết thúc"}</span>
       </header>
       {!current ? (
         <div className={css.empty} role="status">
@@ -55,7 +57,7 @@ export function LeadOverview({ reviews, view, jobs, open }: {
               <button type="button" key={row.id} aria-pressed={current.id === row.id}
                 onClick={() => select(row.id)}>
                 <span><strong>{row.id}</strong><time>{when(row.at)}</time></span>
-                <span>{row.title}<b data-done={row.done}>{row.status}</b></span>
+                <span>{row.title}<b data-done={row.done} data-withdrawn={row.status==="Đã thu hồi"}>{row.status}</b></span>
                 <small>{row.summary || "Không có ghi chú"}</small>
               </button>
             ))}
@@ -63,7 +65,7 @@ export function LeadOverview({ reviews, view, jobs, open }: {
           <div className={css.detail} role="region" aria-label="Chi tiết">
             <header>
               <h2>{current.id} · {current.title}</h2>
-              <b data-done={current.done}>{current.status}</b>
+              <b data-done={current.done} data-withdrawn={current.status==="Đã thu hồi"}>{current.status}</b>
             </header>
             <dl>
               {current.fields.map(([label, value]) => value &&

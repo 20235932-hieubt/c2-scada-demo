@@ -298,6 +298,7 @@ export function changeJob(
   }
   if (a === "inspect") x.revMore = "";
   const job = snapshot(kind, state);
+  if (a === "request" && x.reqApprover) detail = "Người duyệt: " + x.reqApprover + " · " + detail;
   if (a === "confirm") {
     job.due = now + 2400;
     job.outcome =

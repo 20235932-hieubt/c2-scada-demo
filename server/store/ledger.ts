@@ -357,6 +357,17 @@ export class Ledger {
   enableFixedDemo() {
     this.demoMode = true;
     const data = this.data;
+    // Match only the original PLC fixture and its original event, never a replay.
+    const plc = data.alarmEvents?.["04"];
+    const seeded = data.tickets.find(t=>t.id==="INC-106" && t.station==="04" &&
+      t.owner==="Vân" && !t.alarmId && !t.command && !t.review && t.status!==statuses.done &&
+      t.description==="Tín hiệu từ PLC trạm 04 cập nhật gián đoạn. Chờ phân công kiểm tra.");
+    if (seeded && plc && !plc.clearedAt && plc.id==="AL-04-"+data.started && plc.occurredAt<=seeded.at) {
+      seeded.alarmId = plc.id;
+      seeded.occurredAt = plc.occurredAt;
+      seeded.revision = (seeded.revision || 0) + 1;
+      data.version++;
+    }
     // Only the old random demo stored a deadline. Consume it once, so a
     // repaired alarm stays cleared on later requests and server restarts.
     if (!("nextAlarmAt" in data)) return;
@@ -492,23 +503,37 @@ export class Ledger {
       ].join(" · "),
     );
   }
-  // This read-only projection never changes the actionable job list or work focus.
+  private handoverHistory(operator?: Profile) {
+    const rows = this.data.received.filter(r => !operator ||
+      (r.senderId ? r.senderId === operator.user : r.sender === operator.name) ||
+      (r.recipientId ? r.recipientId === operator.user : r.recipient === operator.name));
+    const seen = new Set(this.data.received.map(r => r.id));
+    for (const entry of this.data.logs) {
+      if (entry.action !== titles.withdraw || seen.has(entry.ref) || !/^SH-\d+$/.test(entry.ref)) continue;
+      const [sender, recipient] = entry.detail.split(" → ");
+      if (!sender || !recipient || (operator && sender !== operator.name && recipient !== operator.name)) continue;
+      seen.add(entry.ref);
+      rows.push({id:entry.ref, sender, recipient, at:entry.at, withdrawn:true, note:"", alarms:[], open:[]});
+    }
+    const s = this.shift, f = s.fields;
+    if (s.recipient && !s.accepted && f.shiftId && !seen.has(f.shiftId) &&
+        (!operator || s.sender === operator.user || s.recipient === operator.user)) {
+      rows.push({id:f.shiftId, sender:f.shiftFrom, recipient:f.shiftTo, at:Number(f.shiftTime),
+        note:f.shiftNote, pending:true, alarms:[], open:[]});
+    }
+    return rows.sort((a,b)=>b.at-a.at);
+  }
   private leadView(p: Profile): NonNullable<Shared["leadView"]> {
-    const shift = this.shift;
-    const fields = shift.fields;
-    const handovers: NonNullable<Shared["leadView"]>["handovers"] = [...this.data.received];
-    if (shift.recipient && !shift.accepted) {
-      handovers.unshift({
-        id: fields.shiftId, sender: fields.shiftFrom, recipient: fields.shiftTo,
-        at: Number(fields.shiftTime) || 0, note: fields.shiftNote, pending: true,
-        alarms: Object.values(this.data.alarmEvents ?? {}).filter(e => !e.clearedAt)
-          .map(e => "Trạm " + e.station + " · " + alarmNames[e.station]),
-        open: [
-          ...this.data.tickets.filter(t => t.status !== statuses.done)
-            .map(t => t.id + " · Trạm " + t.station + " · " + t.status),
-          ...this.workLines(),
-        ],
-      });
+    const handovers = this.handoverHistory();
+    const pending = handovers.find(r=>r.pending);
+    if (pending) {
+      pending.alarms = Object.values(this.data.alarmEvents ?? {}).filter(e => !e.clearedAt)
+        .map(e => "Trạm " + e.station + " · " + alarmNames[e.station]);
+      pending.open = [
+        ...this.data.tickets.filter(t => t.status !== statuses.done)
+          .map(t => t.id + " · Trạm " + t.station + " · " + t.status),
+        ...this.workLines(),
+      ];
     }
     const reviews = this.jobs.filter(j => j.kind === "review").map(j => {
       const f = j.state.fields;
@@ -587,6 +612,7 @@ export class Ledger {
       jobs: list.map((j) => summarize(j, p)),
       shared: {
         ...this.data,
+        canDemoAlarm: this.demoMode && p.role==="lead" && p.user===this.data.duty?.current,
         simulation: this.simulation,
         leadView: p.role === "lead" ? this.leadView(p) : undefined,
         decisions:
@@ -614,6 +640,7 @@ export class Ledger {
               ? { ...e, detail: "" }
               : e,
           ),
+        handoverHistory: operator ? this.handoverHistory(p) : undefined,
         received: operator
           ? this.data.received.filter(
               (r) =>
@@ -657,6 +684,25 @@ export class Ledger {
       mode = this.simulation.scenario;
     if (!allowed(p.role, a)) return "Không có quyền thực hiện thao tác này.";
     const focus = this.workFocus.get(p) || {};
+    if (a === "demoAlarm") {
+      const choice = demoAlarms.find(item => item.station === f.station);
+      if (!this.demoMode || p.role !== "lead" || p.user !== this.data.duty?.current ||
+          f.dutyRevision !== String(this.data.duty?.revision) || !choice)
+        return "Chỉ trưởng ca đang trực được giả lập cảnh báo trong bản demo.";
+      return this.transact(() => {
+        const data = this.data, {station,device} = choice;
+        const events: NonNullable<Shared["alarmEvents"]> = (data.alarmEvents ??= {});
+        const previous = events[station];
+        if (previous && !previous.clearedAt) return "Trạm này đang có cảnh báo.";
+        if (previous) (data.alarmHistory ??= []).push(previous);
+        const at = Date.now(), ref = "AL-"+station+"-demo-"+at+"-"+data.version;
+        events[station] = {id:ref, station, device, occurredAt:at};
+        delete data.ack[station];
+        this.log({at, actor:p.name, station, action:titles.demoAlarm, ref,
+          result:alarmNames[station], detail:device});
+        return undefined;
+      });
+    }
     if (a === "selectWork") {
       if (
         f.id === "new" &&
@@ -1124,7 +1170,7 @@ export class Ledger {
               other.alarmId === source.id && other.status !== statuses.done,
           )
         ) {
-          source.recoverAt = now + 10000;
+          source.recoverAt = this.demoMode ? now : now + 10000;
         }
         detail = a === "assign" ? ticket.worker : ticket.result || ticket.description;
         if (a === "create" && (ticket.alarmId || ticket.command))
@@ -1187,6 +1233,7 @@ export class Ledger {
       });
       return undefined;
     });
+    if (!error && this.demoMode && a === "finish") this.tick();
     if (!error && changed)
       this.workFocus.set(p, { ...focus, [changed.kind]: changed.id });
     if (!error && ["assign", "update", "finish"].includes(a))

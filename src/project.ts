@@ -237,12 +237,13 @@ function journal(n: Item, d: Values, s: Shared) {
   });
 }
 function receipts(n: Item, d: Values, s: Shared) {
+  const history=s.handoverHistory?.length ? s.handoverHistory : s.received;
   if (n.name === "Phiếu đã xác nhận" && n.items?.length) {
     const old = n.items,
       first = old[0];
     n.name = "Vùng cuộn / Phiếu đã xác nhận";
     n.items = [
-      ...s.received.map((r) => {
+      ...history.map((r) => {
         const row = structuredClone(first);
         row.name = r.id;
         fill(row, [
@@ -250,20 +251,20 @@ function receipts(n: Item, d: Values, s: Shared) {
           today(r.at) + " · " + clock(r.at),
           r.sender,
           r.recipient,
-          r.alarms.length + " cảnh báo   ·   " + r.open.length + " việc mở",
+          r.withdrawn ? "Đã thu hồi" : r.pending ? "Chờ nhận" : "Đã nhận · " + r.alarms.length + " cảnh báo · " + r.open.length + " việc mở",
         ]);
         textNodes(row).at(-1)!.w = 413;
         return row;
       }),
     ].map((c, i) => ({ ...c, y: i * 110 }));
-    if (!s.received.length)
+    if (!history.length)
       n.items = [
         {
           x: 36,
           y: 36,
           w: 1500,
           h: 50,
-          text: "Chưa có phiếu đã nhận. Kiểm tra phiếu đang chờ tại Bàn giao hiện tại.",
+          text: "Chưa có phiếu bàn giao liên quan đến bạn.",
           style: 130,
         },
       ];
@@ -536,7 +537,7 @@ export function project(
         n.name = "job:" + other.id;
         const cells = textNodes(n);
         cells[0].text = other.id + " · Trạm " + other.station;
-        cells[1].text = other.actor + " · " + other.status;
+        cells[1].text = "Người gắn cờ: " + other.actor + " · " + other.status;
         for (const c of cells) {
           c.name = "Giá trị";
           c.w = 585;
@@ -837,7 +838,7 @@ export function project(
         const source = s.alarmEvents?.[d.createStation];
         const at = d.createCommand
           ? s.logs.find((e) => e.ref === d.createCommand)?.at
-          : source && !source.clearedAt && d.createAlarm !== ""
+          : source && !source.clearedAt && (d.createAlarm == null || d.createAlarm === source.id)
             ? source.occurredAt
             : undefined;
         n.w = 360;
@@ -1026,14 +1027,14 @@ export function project(
       ];
     }
     if (d.caseBlocked && node.name?.startsWith("Tiến trình /")) node.items = [];
-    if (node.name === "Xóa bộ lọc" && node.w === 162) {
-      node.x += 26;
+    if ((node.name === "Xóa bộ lọc" && node.w === 162) ||
+        (base === 16 && node.name === "→16 | Xóa bộ lọc" && node.w === 180)) {
+      node.x += node.w - 136;
       node.w = 136;
       node.y += 4;
       node.h = 40;
       for (const ch of node.items ?? []) {
-        ch.w = 136;
-        ch.x = 0;
+        ch.x = (136 - ch.w) / 2;
         ch.y = (40 - ch.h) / 2;
       }
     }

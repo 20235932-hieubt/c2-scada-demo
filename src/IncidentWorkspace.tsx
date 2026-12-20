@@ -18,7 +18,7 @@ const localDate=(value:string)=>value.split("-").reverse().join("/");
 const device=(t:Ticket)=>t.device || (t.station==="05"?"Cảm biến mức":t.station==="04"?"PLC trạm":"Bơm 02");
 const technician=(t:Ticket)=>t.worker || (t.assignee==="bao" || (!t.assignee && t.id==="INC-102")?"Bảo":
   t.assignee==="minh"?"Minh":t.assignee==="lan"?"Lan":"Chưa phân công");
-const supervisor=(t:Ticket)=>t.supervisor==="ha"?"Hà":t.supervisor==="thanh"?"Thành":t.lead || "Thành";
+const supervisor=(t:Ticket)=>t.supervisor==="ha"?"Hà":t.supervisor==="thanh"?"Thành":t.lead || "Chưa xác định";
 const timestamp=(ms:number)=>clock(ms)+" · "+today(ms);
 export function incidentGroup(t:Ticket,profile:Profile) {
   if(t.status==="Đã xử lý") return "done";
@@ -112,11 +112,12 @@ export function IncidentList({tickets,profile,view,open}:{
   </section>;
 }
 
-export function IncidentHeading({ticket:t,back}:{ticket:Ticket;back:()=>void}) {
+export function IncidentHeading({ticket:t,back,history}:{ticket:Ticket;back:()=>void;history:()=>void}) {
   return <header className={css.heading}>
     <button onClick={back}><span aria-hidden>←</span> Danh sách sự cố</button>
     <h1>{t.id} · Trạm {t.station} / {device(t)}</h1>
     <Badge ticket={t}/>
+    <button type="button" onClick={history}>Lịch sử hồ sơ</button>
   </header>;
 }
 export function IncidentSteps({ticket:t}:{ticket:Ticket}) {

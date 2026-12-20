@@ -77,6 +77,7 @@ export const actions: Record<string, Role[]> = {
   handover: ["operator"],
   receive: ["operator"],
   ack: ["operator"],
+  demoAlarm: ["lead"],
   report: ["manager"],
   baseline: ["manager"],
   quality: ["lead"],

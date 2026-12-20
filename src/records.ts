@@ -8,6 +8,8 @@ export type EventRow = {
   detail: string;
 };
 export type Receipt = {
+  pending?: boolean;
+  withdrawn?: boolean;
   senderId?: string;
   recipientId?: string;
   id: string;
@@ -101,6 +103,7 @@ export type Shared = {
     handovers: (Receipt & { pending?: boolean })[];
     reviews: LeadReview[];
   };
+  canDemoAlarm?: boolean;
   simulation?: {
     code: string;
     scenario?: keyof typeof scenarios;
@@ -129,6 +132,7 @@ export type Shared = {
   response: ResponseState;
   restart?: { by: string; station: string; pump: string; ref: string };
   received: Receipt[];
+  handoverHistory?: Receipt[];
   reports: Record<string, string>;
   tickets: Ticket[];
   started: number;
@@ -171,6 +175,7 @@ export const titles: Record<string, string> = {
   update: "Cập nhật sự cố",
   finish: "Hoàn thành sự cố",
   ack: "Tiếp nhận cảnh báo",
+  demoAlarm: "Giả lập cảnh báo",
   report: "Lưu kết luận",
   baseline: "Nhập số đối chiếu",
   quality: "Ghi nhận ngoại lệ",

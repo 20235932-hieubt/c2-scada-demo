@@ -7,6 +7,7 @@ type Props = {
   shared?: Shared;
   open: (event: AlarmEvent) => void;
   accept?: (event: AlarmEvent) => void;
+  simulate?: (station:string) => Promise<boolean>;
   journal: () => void;
 };
 
@@ -36,7 +37,10 @@ function receiptHistory(shared?: Shared) {
   }).sort((a, b) => b.at - a.at);
 }
 
-export function AlarmWorkspace({ active, shared, open, accept, journal }: Props) {
+export function AlarmWorkspace({ active, shared, open, accept, simulate, journal }: Props) {
+  const [station, choose] = useState("");
+  const choices = ["03","04","05"];
+  const available = (code:string)=>!active.some(e=>e.station===code);
   const receipts = receiptHistory(shared);
   const [filter, setFilter] = useState("all");
   const levels = [
@@ -56,6 +60,18 @@ export function AlarmWorkspace({ active, shared, open, accept, journal }: Props)
         <h1>Cảnh báo</h1>
         <span role="status">{active.length} cảnh báo hiện hành</span>
         <div className={css.shortcuts}>
+          {simulate && <>
+            <select className={css.scenario} aria-label="Chọn lỗi giả lập" value={available(station)?station:""}
+              onChange={e=>choose(e.target.value)}>
+              <option value="">{choices.some(available)?"Chọn lỗi giả lập":"Cả 3 trạm đang có cảnh báo"}</option>
+              {choices.map(k=><option key={k} value={k} disabled={!available(k)}>
+                Trạm {k} · {alarmNames[k]}{k==="04"?" PLC":""}{available(k)?"":" (đang có)"}
+              </option>)}
+            </select>
+            <button type="button" disabled={!station || !available(station)} onClick={async()=>{
+              if (await simulate(station)) {choose("");setFilter("all");}
+            }}>Giả lập lỗi</button>
+          </>}
           {critical && (
             <button type="button" className={css.urgent} onClick={() => open(critical)}>
               <span aria-hidden="true">▲</span> Cảnh báo khẩn cấp

@@ -289,3 +289,10 @@
 .monitor [data-level="high"] { color: var(--c2-wait); }
 .monitor [data-level="medium"] { color: var(--c5b4878); }
 .monitor [role="status"] { display: grid; place-items: center; margin: 0; height: 100%; color: var(--c2-muted); }
+
+.workspace .shortcuts {align-items:center;white-space:nowrap}
+.workspace .shortcuts .scenario {
+  width:16em;height:2.55em; padding:.35em .7em; font:inherit; border:1px solid var(--ca8adb1);
+  border-radius:.4em; background:var(--cfafbfc); color:var(--c242729);
+}
+.shortcuts button:disabled {cursor:not-allowed;color:var(--c2-muted);background:var(--ce9ebed)}

@@ -84,6 +84,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
   const f = w?.fields || {};
   const ticket = shared?.tickets.find((t) => t.id === shared.active);
   const incidentFilters=useRef(emptyIncidentView());
+  const [incidentListKey,resetIncidentList]=useState(0);
   const [pendingText, setPendingText] = useState("");
   const [panel, setPanel] = useState<Panel>();
   const panelCase = useRef("");
@@ -185,8 +186,10 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     reviewReason: f.revReason || "",
   };
   const sourceStation = data.createStation || (id === 78 ? "03" : "05");
+  if ([18,78].includes(id) && !data.createStation) data.createStation=sourceStation;
   const event = shared?.alarmEvents?.[sourceStation];
   const sourceId = event && !event.clearedAt ? event.id : "";
+  if ([18,78].includes(id) && !draft.createStation) data.createAlarm=sourceId;
   const inCases = [17, 19, 20, 74, 75, 76, 77].includes(id);
   const blocked = inCases && !ticket;
   if (blocked) data.caseBlocked="Hồ sơ không còn trong phạm vi theo dõi.";
@@ -582,7 +585,10 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     if (name.startsWith("caseAction:"))
       return { title: t, click: () => openPanel(t as Panel) };
     if (profile && ["lead","operator"].includes(profile.role) && (title === "Xin quyền" || tag==="13" && n.y===0 && n.h===64) && n.items)
-      return { title, click: () => go(87) };
+      return { title, click: () => {
+        if (profile.role==="lead" && base===16) view.current={group:"all",query:"",scroll:0};
+        go(87);
+      } };
     if (t === "Báo cáo" && profile?.role !== "manager")
       return {
         field: (
@@ -635,13 +641,20 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           (shared?.duty?.current === "ha" ? "Hà" : "Thành") +
             "   ·   Trưởng ca",
       };
-    if (id === 62 && !shared?.received.length && t.startsWith("Chưa có"))
-      return {
-        value: "Chỉ lưu phiếu đã nhận. Xem phiếu chờ ở Bàn giao hiện tại.",
-      };
+    if ([62,64].includes(id)) {
+      if (t==="Phiếu đã nhận") return { value:"Lịch sử phiếu" };
+      if (t==="Thời điểm nhận" && p!=="Phiếu đã lưu") return { value:"Cập nhật lúc" };
+      if (t==="Nội dung khi nhận") return { value:"Trạng thái" };
+      if (t.startsWith("Phiếu đã nhận chỉ")) return {value:"Chỉ hiển thị phiếu bạn gửi hoặc nhận. Xử lý phiếu chờ ở Bàn giao hiện tại."};
+    }
     if (t === "Lịch sử bàn giao" && p === "Phiếu đã xác nhận")
       return { value: "Phiếu đã nhận" };
-    if(profile && (tag==="cases" || (n.items && n.y===0 && (tag==="17" || title==="Sự cố"))))
+    if(profile && tag==="cases") return {title,click:()=>{
+      incidentFilters.current={...emptyIncidentView(),status:"Chưa hoàn thành"};
+      resetIncidentList(key=>key+1);
+      go(89);
+    }};
+    if(profile && n.items && n.y===0 && (tag==="17" || title==="Sự cố"))
       return {title,click:()=>go(89)};
     if (
       blocked &&
@@ -866,6 +879,13 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         title,
         click: (event) => {
           event.stopPropagation();
+          const row=shared?.handoverHistory?.find(r=>r.id===p);
+          if (row && (row.withdrawn || row.pending)) {
+            showDetail([row.id+" · "+(row.withdrawn?"Đã thu hồi":"Chờ nhận"),
+              row.sender+" → "+row.recipient, today(row.at)+" · "+clock(row.at),
+              row.withdrawn?"Phiếu đã thu hồi trước khi nhận.":row.note || "Không có ghi chú"]);
+            return;
+          }
           update({ receipt: p });
           go(64);
         },
@@ -1332,7 +1352,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
             j.id,
             "Trạm " + j.station,
             j.pump ? "Bơm " + j.pump : "",
-            j.actor,
+            "Người gắn cờ: " + j.actor,
             j.status,
           ]
             .filter(Boolean)
@@ -1780,9 +1800,9 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       return <LeadOverview key={kind} reviews={kind === "leadReviews"} view={shared?.leadView}
         jobs={jobs} open={pickJob} />;
     }
-    if(kind==="incidents" && profile) return <IncidentList profile={profile} tickets={shared?.tickets??[]}
+    if(kind==="incidents" && profile) return <IncidentList key={incidentListKey} profile={profile} tickets={shared?.tickets??[]}
       view={incidentFilters.current} open={t=>void showCase(t)}/>;
-    if(kind==="incidentHeading" && ticket) return <IncidentHeading ticket={ticket} back={()=>go(89)}/>;
+    if(kind==="incidentHeading" && ticket) return <IncidentHeading ticket={ticket} history={()=>openPanel("Lịch sử hồ sơ")} back={()=>go(89)}/>;
     if(kind==="incidentInfo" && ticket) return <IncidentInfo ticket={ticket}/>;
     if(kind==="incidentTeam" && ticket) return <IncidentTeam ticket={ticket}/>;
     if(kind==="incidentSteps" && ticket) return <IncidentSteps ticket={ticket}/>;
@@ -1861,6 +1881,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         accept={profile && allowed(profile.role, "ack")
           ? event => void permit("ack", undefined, { station: event.station, alarmId: event.id })
           : undefined}
+        simulate={shared?.canDemoAlarm ? station=>permit("demoAlarm",undefined,{station}) : undefined}
         journal={() => go(routes.history)}
       />;
     }

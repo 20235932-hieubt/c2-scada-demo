@@ -20,6 +20,8 @@ export function contextual(
           " · Số đo mô phỏng sau khi lệnh quá hạn."
         );
     }
+    if (id === 15 && t.startsWith("Chưa gửi"))
+      return "Đã duyệt yêu cầu · Chờ bạn xác nhận gửi lệnh PLC";
     if (f.reqType === "start")
       t = t.replace(/dừng bơm/gi, "bật bơm").replace(/lệnh dừng/gi, "lệnh bật");
     if (f.reqId) {
@@ -110,12 +112,10 @@ export function contextual(
           "Vận hành",
           profile.role === "lead" ? "Trưởng ca" : "Vận hành",
         );
-    if (
-      t.startsWith("Thành") &&
-      w.shared?.duty?.current === "ha"
-    )
-      return t.replace("Thành", "Hà");
-    if (t.startsWith("Thành") && profile.role === "lead") return t;
+    if (t.startsWith("Thành")) {
+      const current = w.shared?.duty?.current;
+      return current === "thanh" ? t : current === "ha" ? t.replace("Thành", "Hà") : "Chưa có trưởng ca trực";
+    }
   }
   if ([17, 19, 20, 74, 75, 76, 77].includes(id)) {
     const ticket = w.shared?.tickets.find((e) => e.id === w.shared?.active);

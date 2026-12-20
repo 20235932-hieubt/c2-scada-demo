@@ -1060,3 +1060,41 @@ test("lead supervision is independent of handover and review action permissions"
   expect(ledger.apply(deputy, "conclude", "", { review, reply: "đã xem" })).toBeUndefined();
   expect(view(lead).reviews[0]).toMatchObject({ status: "Đã phản hồi", reply: "đã xem" });
 });
+
+test("only the on-duty demo lead can replay a recovered alarm without replacing active events",()=>{
+  const l=Ledger.restore(demoShift().ledger);
+  const fields={station:"04",dutyRevision:"0"};
+  const previous=l.data.alarmEvents!["04"];
+  const ticket="INC-106";
+  expect(l.data.tickets.find(t=>t.id===ticket)?.alarmId).toBe(previous.id);
+  expect(l.apply(lead,"demoAlarm","",fields)).toBeTruthy();
+  l.enableFixedDemo();
+  expect(l.apply(lead,"demoAlarm","",fields)).toBeTruthy();
+  expect(l.apply(lead,"selectTicket","",{ticket})).toBeUndefined();
+  expect(l.apply(lead,"assign","lan",{ticket})).toBeUndefined();
+  expect(l.apply(lead,"finish","",{ticket,result:"ok",resolution:"resolved"})).toBeUndefined();
+  expect(l.data.alarmEvents!["04"].clearedAt).toBeTruthy();
+  expect(l.data.alarmEvents!["03"].clearedAt).toBeUndefined();
+  for (const p of [owner,deputy]) expect(l.apply(p,"demoAlarm","",fields)).toBeTruthy();
+  expect(l.apply(lead,"demoAlarm","",{...fields,station:"01"})).toBeTruthy();
+  expect(l.apply(lead,"demoAlarm","",{...fields,dutyRevision:"9"})).toBeTruthy();
+  expect(l.apply(lead,"demoAlarm","",fields)).toBeUndefined();
+  expect(l.data.alarmEvents!["04"].id).not.toBe(previous.id);
+  expect(l.data.alarmHistory?.some(e=>e.id===previous.id)).toBe(true);
+  expect(l.apply(lead,"demoAlarm","",fields)).toBeTruthy();
+});
+
+test("handover history distinguishes pending and withdrawn slips from receipts",()=>{
+  const l=new Ledger("");
+  const sender={...owner,name:"Cường"}, recipient={...other,name:"Vân"};
+  const rows=(p:Profile)=>l.inbox(p).shared.handoverHistory!;
+  expect(l.apply(sender,"handover","van",{note:"Theo dõi"})).toBeUndefined();
+  const handover=rows(sender)[0].id;
+  expect(rows(recipient)[0].pending).toBe(true);
+  expect(l.apply(sender,"withdraw","",{handover})).toBeUndefined();
+  expect(rows(sender)).toHaveLength(1);
+  expect(rows(recipient)[0].withdrawn).toBe(true);
+  expect(l.inbox(lead).shared.leadView!.handovers[0].withdrawn).toBe(true);
+  expect(rows(actor("an","operator"))).toHaveLength(0);
+  expect(l.data.received).toHaveLength(0);
+});

@@ -17,8 +17,8 @@ export function requestState(job:Job, lead:boolean) {
   const f=job.requestFields;
   switch(job.target) {
     case 13: case 14: return { label:"Chờ trưởng ca duyệt", tone:"wait", group:lead?"mine":"waiting" };
-    case 15: return { label:"Chờ vận hành xác nhận", tone:"info", group:lead?"waiting":"mine" };
-    case 50: return { label:"Chờ phản hồi PLC", tone:"info", group:"waiting" };
+    case 15: return { label:"Chờ vận hành xác nhận", tone:"wait", group:lead?"waiting":"mine" };
+    case 50: return { label:"Chờ phản hồi PLC", tone:"wait", group:"waiting" };
     case 51: case 86: return { label:"PLC đã xác nhận", tone:"ok", group:"done" };
     case 52: return { label:"PLC từ chối", tone:"error", group:"done" };
     case 53: return f?.reqVerified

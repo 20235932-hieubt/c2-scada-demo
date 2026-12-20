@@ -67,6 +67,7 @@ export function demoShift() {
   act(thanh, "assign", { ticket: active }, "minh");
   act(van, "create", {
     station: "04",
+    alarmId: ledger.data.alarmEvents!["04"].id,
     description:
       "Tín hiệu từ PLC trạm 04 cập nhật gián đoạn. Chờ phân công kiểm tra.",
   });

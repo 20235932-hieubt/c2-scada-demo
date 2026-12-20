@@ -66,3 +66,5 @@
 .detail dd { white-space: pre-line; overflow-wrap: anywhere; }
 .detail footer { margin-top: auto; text-align: right; }
 .board footer button { background: #205e84; color: white; padding: .7em 1.25em; }
+
+.board b[data-withdrawn="true"] {color:var(--c2-muted);background:var(--ce9ebed)}
