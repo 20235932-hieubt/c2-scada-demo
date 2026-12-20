@@ -1069,6 +1069,12 @@ export function project(
         return c;
       }));
     }
+    if (id === 5) {
+      workspace.items = [
+        ...nav,
+        { name: "live:alarms", style: 0, x: 40, y: 94, w: 1840, h: 880 },
+      ];
+    }
     if(id===89) {
       root.name="89 · Danh sách sự cố";
       workspace.items=[...nav,{name:"live:incidents",style:0,x:40,y:94,w:1840,h:880}];
@@ -1122,8 +1128,6 @@ export function project(
           c.items.push({name:"live:caseControls",x:554,y:intake?290:253,w:526,h:54,style:0});
         }
       }
-      if(c.name==="Ưu tiên cao nhất trước") c.name="live:alarms";
-      if(c.name==="Lịch sử tiếp nhận") c.name="live:history";
     }
     if ([17,19,20,74,75,76,77].includes(id) && chosen && !d.caseBlocked) {
       const detail=workspace.items.find(n=>n.name==="Chi tiết hồ sơ");

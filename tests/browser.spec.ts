@@ -918,18 +918,11 @@ test("additional handover can be withdrawn only while awaiting receipt", async (
   for (const id of [5, 8]) {
     await page.goto("/#/" + id);
     if (id === 5) {
-      const events = (await (await page.request.get("/api/overview")).json())
-        .alarmEvents;
-      const count = Object.values<{ clearedAt?: number }>(events).filter(
-        (e) => !e.clearedAt,
-      ).length;
-      await expect(
-        page.getByText(new RegExp("việc mở · " + count + " cảnh báo")),
-      ).toBeVisible();
-    } else
-      await expect(
-        page.getByText("Tình hình ca trực", { exact: true }),
-      ).toHaveCount(0);
+      const workspace = page.locator('[data-pane="workspace"]');
+      await expect(workspace.getByRole("region", { name: "Cảnh báo hiện hành" })).toBeVisible();
+      await expect(workspace.getByRole("heading", { name: "Lịch sử tiếp nhận" })).toBeVisible();
+    }
+    await expect(page.getByText("Tình hình ca trực", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Chưa có việc cần bàn giao.")).toHaveCount(0);
   }
 });
@@ -1035,6 +1028,18 @@ test("monitor totals and visible alarm rows agree with the active source events"
   await expect(
     right.getByText(active + " cảnh báo hiện hành", { exact: true }),
   ).toBeVisible();
+  const current = right.getByRole("region", { name: "Cảnh báo hiện hành" });
+  const history = right.getByRole("region", { name: "Lịch sử tiếp nhận" });
+  await expect(current).toBeVisible();
+  await expect(history).toBeVisible();
+  await expect(right.getByText("Tình hình ca trực")).toHaveCount(0);
+  const pane = (await right.boundingBox())!;
+  for (const region of [current, history]) {
+    const box = (await region.boundingBox())!;
+    expect(box.width).toBeGreaterThan(pane.width * .9);
+    expect(await region.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await expect(right.getByRole("button", { name: "Nhật ký thao tác" })).toBeVisible();
   for (const p of [left, right])
     await expect(p.locator('[data-layer*="C2 / Dòng cảnh báo"]')).toHaveCount(
       active,

@@ -17,6 +17,7 @@ import { useForm } from "react-hook-form";
 import { flatten, label, type Item } from "./model";
 import { menus, routes, origins, menuKey } from "./routes";
 import { login, read, save, download, outcomes, type Values } from "./service";
+import { AlarmWorkspace } from "./AlarmWorkspace";
 import css from "./App.module.css";
 type Popup = {
   x: number;
@@ -1829,25 +1830,35 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       go(16);
     }}/>;
     if(kind==="followRequest" || kind==="requestInfo") return <p>Không tìm thấy thông tin yêu cầu.</p>;
-    if(kind==="history") return <article><strong>Lịch sử tiếp nhận</strong>
-      {[...Object.values<import("./records").AlarmEvent>(shared?.alarmEvents??{}),...(shared?.alarmHistory??[])].map(e=>{
-        const ack=shared?.alarmEvents?.[e.station]?.id===e.id?shared?.ack[e.station]:undefined;
-        const at=e.acknowledgedAt??ack?.at;
-        return at?<p key={e.id}>Trạm {e.station} · {ack?.by??shared?.logs.find(l=>l.ref===e.id&&l.action===titles.ack)?.actor} · {clock(at)}</p>:null;
-      })}</article>;
+    const openAlarm = (event: import("./records").AlarmEvent) => {
+      const k = event.station;
+      if (!profile) return showDetail([
+        "Trạm " + k + " · " + alarmNames[k], clock(event.occurredAt),
+        "Chỉ xem. Đăng nhập để thao tác.",
+      ]);
+      const ack = shared?.ack[k] || auth.overview?.acknowledged.includes(k);
+      update({ station: k, ["signal:" + k]: k === "05" ? "Mực nước" : "Áp suất Bơm 02" });
+      go(k === "03" ? (ack ? 7 : 6) : k === "05" ? 83 : stationRoute(k, shared));
+    };
+    if (kind === "alarms") {
+      return <AlarmWorkspace
+        active={active}
+        shared={shared}
+        open={openAlarm}
+        accept={profile && allowed(profile.role, "ack")
+          ? event => void permit("ack", undefined, { station: event.station, alarmId: event.id })
+          : undefined}
+        journal={() => go(routes.history)}
+      />;
+    }
     return <div className={css.alarmRows} data-compact={kind==="monitor"}>
       {!active.length && <p>Không có cảnh báo hiện hành.</p>}
       {active.map(e=>{
         const k=e.station, ack=shared?.ack[k]||auth.overview?.acknowledged.includes(k);
-        return <div key={e.id} data-layer={"→a"+Number(k)+" | C2 / Dòng cảnh báo"}><button onClick={()=>{
-          if (!profile) return showDetail(["Trạm "+k+" · "+alarmNames[k],clock(e.occurredAt),"Chỉ xem. Đăng nhập để thao tác."]);
-          update({station:k,["signal:"+k]:k==="05"?"Mực nước":"Áp suất Bơm 02"});
-          go(k==="03"?(ack?7:6):k==="05"?83:stationRoute(k,shared));
-        }}><b>{k==="03"?"▲ Khẩn cấp":k==="04"?"■ Trung bình":"◆ Cao"}</b>
+        return <div key={e.id} data-layer={"→a"+Number(k)+" | C2 / Dòng cảnh báo"}><button onClick={() => openAlarm(e)}><b>{k==="03"?"▲ Khẩn cấp":k==="04"?"■ Trung bình":"◆ Cao"}</b>
           <span>{clock(e.occurredAt)}</span><span>Trạm {k} / {e.device}</span>
           <strong>{alarmNames[k]}</strong></button>
-          {e.recoverAt?"Chờ phục hồi":ack?"Đã nhận":profile?.role==="operator" && kind!=="monitor"?
-            <button onClick={()=>void permit("ack",undefined,{station:k,alarmId:e.id})}>Tiếp nhận</button>:"Chưa nhận"}
+          {e.recoverAt ? "Chờ phục hồi" : ack ? "Đã nhận" : "Chưa nhận"}
         </div>
       })}
     </div>;
