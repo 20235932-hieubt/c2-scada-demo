@@ -697,7 +697,7 @@ test("request workspace separates the read-only queue from detail controls", asy
 });
 
 test("request workspace shows both roles the same status and changes whose turn it is",async()=>{
-  const {requestState,RequestList}=await import("../src/RequestWorkspace");
+  const {requestState,RequestList,RequestInfo,FollowRequest}=await import("../src/RequestWorkspace");
   const {createElement}=await import("react");
   const {renderToStaticMarkup}=await import("react-dom/server");
   const a=new Ledger("");
@@ -716,6 +716,12 @@ test("request workspace shows both roles the same status and changes whose turn 
   expect(a.apply(lead,"approve","",{request:job.id})).toBeUndefined();
   const approved=a.inbox(owner).jobs[0], reviewed=a.inbox(lead).shared.decisions[0];
   expect(requestState(approved,false).label).toBe(requestState(reviewed,true).label);
+  const common=(job:typeof approved)=>renderToStaticMarkup(createElement(RequestInfo,{job,shared:a.inbox(owner).shared}));
+  expect(common(approved)).toBe(common(reviewed));
+  expect(common(approved)).toContain("Tiếng rung");
+  const readOnly=renderToStaticMarkup(createElement(FollowRequest,{job:reviewed,journal:()=>{}}));
+  expect(readOnly).toContain("Chờ vận hành xác nhận");
+  expect(readOnly).not.toContain("Xác nhận dừng Bơm");
   expect(requestState(approved,false).group).toBe("mine");
   expect(requestState(reviewed,true).group).toBe("waiting");
 });

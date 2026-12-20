@@ -460,6 +460,10 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (desk && !detail && !popup && !calendar && !panel) {
+          navigate("/87");
+          return;
+        }
         if (
           !detail &&
           !popup &&
@@ -487,6 +491,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     };
   }, [
     id,
+    desk,
     navigate,
     detail,
     popup,
@@ -970,10 +975,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     if (id === 54 && name === "Tạo yêu cầu mới")
       return {
         title,
-        click: () => {
-          update({ reqStation: f.reqStation, reqPump: f.reqPump });
-          go(13);
-        },
+        click: () => void begin("request", f.reqStation, f.reqPump),
       };
     if (name === "Gửi bàn giao · Chưa chọn người nhận") return {};
     if ([63, 65].includes(id) && p === "Ghi chú bàn giao" && t)
@@ -1324,6 +1326,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           go(50);
         return;
       }
+      if (desk && id===15 && tag==="2") return go(87);
       if ((id === 15 && tag === "2") || (id === 85 && tag === "48"))
         return openStation(data.deviceStation);
       if ((tag === "help" || target === 8) && id !== 8)
@@ -1839,7 +1842,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         {["01","02"].map(v=><option key={v} value={v}>Bơm {v}</option>)}
       </select></label>
     </div>;
-    if(kind==="requestInfo" && currentRequest) return <RequestInfo job={currentRequest}/>;
+    if(kind==="requestInfo" && currentRequest) return <RequestInfo job={currentRequest} shared={shared}/>;
     if(kind==="followRequest" && currentRequest) return <FollowRequest job={currentRequest} journal={()=>{
       update({"16Hồ sơ":[currentRequest.id,f.reqCmd].filter(Boolean).join("|"),"16Trạm":"","16Người thực hiện":"",
         "16Từ ngày":today(Number(f.reqAt)||shared?.started),"16Đến ngày":today()});

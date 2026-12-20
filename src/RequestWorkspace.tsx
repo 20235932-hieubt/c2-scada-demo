@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { clock, today, type Job } from "./records";
+import { clock, today, pumpKey, type Job, type Shared } from "./records";
+import { readings } from "./stations";
 import css from "./RequestWorkspace.module.css";
 
 type Group = "all" | "mine" | "waiting" | "done";
@@ -105,12 +106,19 @@ export function RequestHeading({job,back}:{job?:Job;back:()=>void}) {
   </header>;
 }
 
-export function RequestInfo({job}:{job:Job}) {
+export function RequestInfo({job,shared}:{job:Job;shared?:Shared}) {
   const f=job.requestFields;
+  const key=pumpKey(job.station,job.pump);
+  const pressure=job.station==="03" ? (job.pump==="02"?"6,2":"4,3") : readings[job.station]?.[0];
+  const state=!shared || job.station==="04" || shared.unverified?.includes(key) ? "Chưa xác minh"
+    : shared.pending?.includes(key) ? "Đang chờ PLC"
+    : shared.stopped.includes(key) ? "Đã dừng"
+    : pressure ? "Đang chạy · "+pressure+" bar" : "Đang chạy";
   return <section className={css.info} aria-label="Thông tin yêu cầu">
     <h2>Thông tin yêu cầu</h2>
     <dl>
       <dt>Thiết bị</dt><dd>Trạm {job.station} / Bơm {job.pump}</dd>
+      <dt>Trạng thái bơm</dt><dd>{state}</dd>
       <dt>Thao tác</dt><dd>{purpose(job)}</dd>
       <dt>Người gửi</dt><dd>{job.actor}</dd>
       <dt>Thời gian gửi</dt><dd>{timestamp(f?.reqAt)}</dd>
@@ -128,7 +136,7 @@ export function FollowRequest({job,journal}:{job:Job;journal:()=>void}) {
     <h2>{waiting?"Đang chờ phê duyệt":job.target===54?"Đã từ chối":"Đã phê duyệt"}</h2>
     <dl>
       <dt>Trưởng ca</dt><dd>{f?.reqApprover || "—"}</dd>
-      {!waiting && <><dt>Thời gian duyệt</dt><dd>{timestamp(f?.reqDecision)}</dd></>}
+      {!waiting && <><dt>Thời gian phản hồi</dt><dd>{timestamp(f?.reqDecision)}</dd></>}
       <dt>Trạng thái</dt><dd><Badge job={job}/></dd>
       {f?.reqCmd && <><dt>Mã lệnh PLC</dt><dd>{f.reqCmd}</dd><dt>Gửi lệnh</dt><dd>{timestamp(f.reqSent)}</dd></>}
       {Number(f?.reqEnd)>0 && <><dt>Kết quả PLC</dt><dd>{job.status} · {timestamp(f?.reqEnd)}</dd></>}
