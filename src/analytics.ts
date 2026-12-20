@@ -3,7 +3,6 @@ import {
   clock,
   today,
   iso,
-  alarmNames,
   titles,
   type Shared,
   type Ticket,
@@ -63,11 +62,12 @@ export function report(s: Shared, d: Values) {
     (shift === "Tất cả" ||
       shift === "Tất cả các ca" ||
       shiftName(at) === shift);
-  const alarms = Object.keys(alarmNames).filter((k) => include(s.started, k)),
-    acks = alarms
-      .map((k) => s.ack[k])
-      .filter(Boolean)
-      .filter((a) => iso(today(a.at)) <= iso(to));
+  const alarms = [...(s.alarmHistory ?? []), ...Object.values<import("./records").AlarmEvent>(s.alarmEvents ?? {})]
+    .filter(e => include(e.occurredAt, e.station));
+  const acks = alarms.flatMap(e => {
+    const at = e.acknowledgedAt ?? (s.alarmEvents?.[e.station]?.id === e.id ? s.ack[e.station]?.at : undefined);
+    return at && at >= e.occurredAt && iso(today(at)) <= iso(to) ? [at - e.occurredAt] : [];
+  });
   const logs = s.logs.filter((e) => include(e.at, e.station));
   const pending = logs.filter(
     (e) =>
@@ -104,7 +104,7 @@ export function report(s: Shared, d: Values) {
   const numbers = [
     total ? (100 * acks.length) / total : null,
     acks.length
-      ? acks.reduce((n, a) => n + a.at - s.started, 0) / acks.length / 1000
+      ? acks.reduce((n, a) => n + a, 0) / acks.length / 1000
       : null,
     ...qualityKinds.map((k) =>
       measured

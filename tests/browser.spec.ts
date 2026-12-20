@@ -127,6 +127,7 @@ for (const [id, steps] of Object.entries({
     await page.goto("/#/" + id);
     for (const step of steps) {
       const before = page.url();
+      if (step === "Tiếp nhận và phân công") await page.getByLabel("Người trực tiếp xử lý").selectOption("minh");
       if (step === "Xác nhận hoàn thành")
         await page
           .locator("textarea")
@@ -255,7 +256,7 @@ test("approval rejection requires a comment", async ({ page }) => {
   await expect(page.getByRole("status")).toBeVisible();
   await page.locator("textarea").fill("Cần kiểm tra lại");
   await reject.click();
-  await expect(page).toHaveURL(/16$/);
+  await expect(page).toHaveURL(/87$/);
   await expect(
     page.getByRole("button", { name: /Thành.*Trưởng ca/ }),
   ).toBeVisible();
@@ -307,7 +308,7 @@ test("nine accounts and five roles", async ({ page }) => {
     van: 1,
     thanh: 20,
     ha: 20,
-    bao: 9,
+    bao: 1,
     minh: 77,
     lan: 1,
     dung: 26,
@@ -337,7 +338,7 @@ test("separate operator and lead sessions", async ({ page, browser }) => {
     expect(await action(page, "approve")).toBe(403);
     await lead.goto("/#/14");
     await lead.getByRole("button", { name: "Phê duyệt", exact: true }).click();
-    await expect(lead).toHaveURL(/16$/);
+    await expect(lead).toHaveURL(/87$/);
     await expect(
       lead.getByRole("button", { name: /Thành.*Trưởng ca/ }),
     ).toBeVisible();
@@ -436,7 +437,7 @@ test("review role separation", async ({ page }) => {
     }
     if (user === "cuong")
       await expect(page.getByRole("status")).toContainText("Đã");
-    else await expect(page).toHaveURL(user === "bao" ? /9$/ : /16$/);
+    else await expect(page).toHaveURL(user === "bao" ? /1$/ : /16$/);
   }
 });
 
@@ -484,8 +485,7 @@ test("operator creates and tracks while only the assignee updates", async ({
     await lead.goto("/#/17");
     await expect(lead.getByText("Áp suất cần kiểm tra")).toBeVisible();
     await checkSteps(lead, 1);
-    await lead.locator('[data-layer^="Chọn Lan"]').click();
-    await expect(lead).toHaveURL(/74$/);
+    await lead.getByLabel("Người trực tiếp xử lý").selectOption("lan");
     await lead.getByRole("button", { name: "Tiếp nhận và phân công" }).click();
     await expect(lead).toHaveURL(/19$/);
     const minh = await browser.newPage(),
@@ -572,23 +572,14 @@ test("acknowledgement at station 05 is shared and survives reload", async ({
 });
 test("in-place signal and time range selection", async ({ page }) => {
   await sign(page, "bao");
-  await page.goto("/#/9");
-  await page.locator('[data-layer^="→choose"]').click();
-  await page
-    .getByRole("button", { name: "Trạm 05", exact: true })
-    .last()
-    .click();
-  await page.locator('[data-layer^="→signal"]').click();
-  await page
-    .getByRole("button", { name: "Mực nước", exact: true })
-    .last()
-    .click();
+  await page.goto("/#/1");
+  await page.locator('[data-layer^="→s5 | C2"]').click();
+  await page.getByLabel("Tín hiệu", {exact:true}).selectOption("Mực nước");
   await page.getByRole("button", { name: "2 giờ", exact: true }).last().click();
   await expect(
     page.getByRole("img", { name: "Mực nước · 2 giờ" }),
   ).toBeVisible();
-  await expect(page.getByText(/Mực nước.*2,8 m/).first()).toBeVisible();
-  await expect(page).toHaveURL(/\/9$/);
+  await expect(page).toHaveURL(/\/81$/);
 });
 test("conclusion is available in another manager session and exported", async ({
   page,
@@ -774,7 +765,7 @@ test("rapid navigation respects reduced motion and the last selected page", asyn
     location.hash = "/16";
     location.hash = "/9";
   });
-  await expect(page.locator("main")).toHaveAttribute("data-screen", /^09/);
+  await expect(page.locator("main")).toHaveAttribute("data-screen", /^02/);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
@@ -811,7 +802,7 @@ test("station 05 review preserves evidence and replies to the reporting operator
     await engineer.locator("textarea").first().fill("Thiếu mẫu tại Trạm 05");
     await engineer.locator("textarea").last().fill("Cần kiểm tra cảm biến");
     await engineer.getByRole("button", { name: "Đề xuất sửa chữa" }).click();
-    await expect(engineer).toHaveURL(/9$/);
+    await expect(engineer).toHaveURL(/81$/);
     await sign(supervisor, "thanh");
     await supervisor.goto("/#/31");
     await expect(supervisor.getByText("Thiếu mẫu tại Trạm 05")).toBeVisible();
@@ -841,10 +832,8 @@ const clickButton = async (p: Page, name: string) =>
 async function menuAction(p: Page, label: string) {
   if (
     ![
-      "Trưởng ca trực",
       "Đổi người xử lý",
       "Nhận việc",
-      "Lịch sử hồ sơ",
       "Chuyển cấp",
     ].includes(label)
   )
@@ -953,6 +942,7 @@ test("additional supervisor accepts the shift and assigns a job without changing
       .getByRole("button", { name: new RegExp(id) })
       .click();
     await expect(ha).toHaveURL(/17$/);
+    await ha.getByLabel("Người trực tiếp xử lý").selectOption("minh");
     await clickButton(ha, "Tiếp nhận và phân công");
     await expect(ha).toHaveURL(/19$/);
     await menuAction(ha, "Đổi người xử lý");
@@ -1039,4 +1029,15 @@ test("monitor totals and visible alarm rows agree with the active source events"
     await expect(left.locator('[data-layer^="→s3 | C2"]')).toContainText(
       "Không cảnh báo",
     );
+});
+
+test("requests tab and four log filters are accessible in place", async ({ page }) => {
+  await sign(page, "cuong");
+  await page.goto("/#/1");
+  await page.locator('[data-layer="→13 | Xin quyền"]').click();
+  await expect(page.getByRole("heading",{name:"Xin quyền"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Tạo yêu cầu mới"})).toBeVisible();
+  await page.locator('[data-layer="→16 | Nhật ký"]').click();
+  await expect(page.locator('[data-layer="Trạm"]')).toBeVisible();
+  await expect(page.locator('[data-layer="Loại thao tác"]')).toHaveCount(0);
 });

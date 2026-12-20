@@ -112,7 +112,7 @@ export function landing(role: Role, w: Inbox) {
         ? 31
         : incidentView(role, w);
   if (role === "maintenance") return w.assigned ? incidentView(role, w) : 1;
-  if (role === "engineer") return w.review === "sent" ? 30 : 9;
+  if (role === "engineer") return w.review === "sent" ? 30 : 1;
   return w.shift === "incoming"
     ? 23
     : w.request === "approved"

@@ -156,12 +156,12 @@ export default function Session() {
             fields,
           });
           const destinations: Record<string, number> = {
-            approve: 16,
-            reject: 16,
+            approve: 87,
+            reject: 87,
             confirm: 50,
             restart: 50,
             receive: 24,
-            inspect: 9,
+            inspect: 1,
             conclude: fields?.repair === "yes" ? 17 : 16,
             reassign: 19,
             withdraw: 21,

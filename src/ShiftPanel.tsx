@@ -225,28 +225,23 @@ export function ShiftPanel({
           <>
             <p>{ticket?.id} · Chỉ ghi nhận thủ công. Không tự gửi thông báo.</p>
             <label>
-              Liên hệ
-              <select name="contact">
-                <option value="waiting">Chưa xác minh đầu mối</option>
-                <option value="called">Đã liên hệ đầu mối đã xác minh</option>
+              Người nhận
+              <select name="person" required defaultValue="">
+                <option value="" disabled>Chọn người nhận</option>
+                {["Bảo · Kỹ sư", "Lan · Bảo trì", "Minh · Bảo trì", "Hà · Trưởng ca", "Thành · Trưởng ca"]
+                  .filter(person=>!person.startsWith(account.name+" ·"))
+                  .map(person=><option key={person}>{person}</option>)}
               </select>
             </label>
             <label>
-              Người nhận
-              <input name="person" />
-            </label>
-            <label>
               Kênh và giờ liên hệ
-              <input name="channel" />
+              <input required name="channel" />
             </label>
             <label>
               Nội dung
               <input required name="note" />
             </label>
-            <label>
-              Người theo dõi và việc tiếp theo
-              <input required name="follow" />
-            </label>
+
           </>
         )}
         {panel === "Công việc của tôi" && (

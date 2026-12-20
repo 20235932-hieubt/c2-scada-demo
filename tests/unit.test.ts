@@ -114,7 +114,7 @@ test("ACK is unique and changes statistics only within scope", () => {
   expect(a.apply(owner, "ack", "", { station: "05" })).toBeUndefined();
   expect(a.apply(other, "ack", "", { station: "05" })).toBeTruthy();
   expect(a.data.logs.length).toBe(1);
-  expect(report(a.data, { "26Trạm": "Trạm 05" })[1][2]).toBe("100,0%");
+  expect(report(a.data, { "26Trạm": "Trạm 05", "26Từ ngày": today(a.data.alarmEvents!["05"].occurredAt) })[1][2]).toBe("100,0%");
   expect(report(a.data, { "26Trạm": "Trạm 03" })[1][2]).toBe("0,0%");
   expect(
     report(a.data, { "26Từ ngày": today(Date.now() + 86400000) })[1][2],
@@ -517,9 +517,9 @@ test("incomplete evidence keeps review open and case needs source", () => {
   ).toBeTruthy();
   expect(
     l.apply(lead, "escalate", "", {
-      contact: "waiting",
+      person: "Bảo",
+      channel: "Điện thoại · 09:00",
       note: "Test",
-      follow: "Thành",
     }),
   ).toBeUndefined();
   l.apply(owner, "review", "", { station: "05", reason: "Test" });
@@ -576,7 +576,13 @@ test("a linked alarm stays active until every linked incident is verified", () =
       }),
     ).toBeUndefined();
   }
-  expect(l.data.alarmEvents!["03"].clearedAt).toBeTruthy();
+  const due = l.data.alarmEvents!["03"].recoverAt!;
+  expect(due).toBeGreaterThan(0);
+  l.tick(due - 1);
+  expect(l.data.alarmEvents!["03"].clearedAt).toBeUndefined();
+  l.tick(due);
+  l.tick(due);
+  expect(l.data.alarmEvents!["03"].clearedAt).toBe(due);
   expect(
     l.data.logs.filter((e) => e.ref === event.id).map((e) => e.action),
   ).toEqual(["Tín hiệu mô phỏng trở lại bình thường", "Tiếp nhận cảnh báo"]);
@@ -646,4 +652,22 @@ test("scenario permissions, multiple runs and isolated rollback", () => {
       if (env[k] === undefined) delete process.env[k];
       else process.env[k] = env[k];
   }
+});
+
+test("one random alarm per shared demo interval, capped at five without creating tickets", () => {
+  const l = new Ledger("");
+  const start = Date.now();
+  const count = () => Object.values(l.data.alarmEvents!).filter(e => !e.clearedAt).length;
+  const tickets = l.data.tickets.length;
+  l.enableDemoClock();
+  l.tick(start);
+  l.tick(start + 19999);
+  expect(count()).toBe(3);
+  l.tick(start + 20000);
+  l.tick(start + 20000);
+  expect(count()).toBe(4);
+  l.tick(start + 40000);
+  l.tick(start + 60000);
+  expect(count()).toBe(5);
+  expect(l.data.tickets).toHaveLength(tickets);
 });
