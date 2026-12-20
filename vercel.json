@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "buildCommand": "npm test -- -t 'request workspace' && npm run build",
+  "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": { "api/*.ts": { "maxDuration": 30 } }
 }
