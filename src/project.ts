@@ -41,7 +41,17 @@ function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
       n.items.push({name:"live:monitor",style:0,x:32,y:804,w:1856,h:218});
     }
     if (n.items) {
-      const site = n.name?.match(/^→s([345]) .*Thẻ trạm/)?.[1];
+      const site = n.name?.match(/^→s([1-6]) .*Thẻ trạm/)?.[1];
+      if (site && active.includes("0"+site) && ["1","2","6"].includes(site)) {
+        const badge=flatten(n).find(v=>v.items?.some(t=>t.text==="Không cảnh báo" || t.text==="No alarms"));
+        if(badge){
+          badge.style=36;
+          for(const v of textNodes(badge)){
+            v.text=v.text==="No alarms"?"◆ High pressure":"◆ Áp suất cao";
+            v.style=10;
+          }
+        }
+      }
       if (site && events?.["0" + site]?.clearedAt) {
         for (const item of flatten(n)) {
           if (
@@ -116,17 +126,17 @@ function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
     if (/^[▲◆■]/.test(n.text)) {
       n.text = n.text
         .replace("1 critical", Number(active.includes("03")) + " critical")
-        .replace("1 high", Number(active.includes("05")) + " high")
+        .replace("1 high", active.filter(k=>k!=="03" && k!=="04").length + " high")
         .replace("1 medium", Number(active.includes("04")) + " medium")
         .replace("1 khẩn cấp", Number(active.includes("03")) + " khẩn cấp")
-        .replace("1 cao", Number(active.includes("05")) + " cao")
+        .replace("1 cao", active.filter(k=>k!=="03" && k!=="04").length + " cao")
         .replace("1 trung bình", Number(active.includes("04")) + " trung bình");
     }
     if (n.name === "Giá trị" || n.name === "Mô tả đầy đủ") continue;
     n.text = n.text
       .replace(/^3 cảnh báo hiện hành/, active.length + " cảnh báo hiện hành")
-      .replace(/^\d chưa nhận$/, pending + " chưa nhận")
-      .replace(/^\d unacknowledged/, pending + " unacknowledged");
+      .replace(/^-?\d chưa nhận$/, pending + " chưa nhận")
+      .replace(/^-?\d unacknowledged/, pending + " unacknowledged");
     if (n.name === "live:monitor") continue;
     if (n.text.includes("13/12/2026") || n.text.includes("03:02:")) continue;
     const time = n.text.match(/(03:02|02:56|02:59)(?!:)/)?.[1];
@@ -628,9 +638,9 @@ export function project(
         c.text = "Đã nhận";
         n.name = "Đã tiếp nhận";
       }
-      if (/^\d chưa nhận$/.test(c.text!))
+      if (/^-?\d chưa nhận$/.test(c.text!))
         c.text = 3 - Object.keys(s.ack).length + " chưa nhận";
-      if (c.text?.match(/^\d unacknowledged/))
+      if (c.text?.match(/^-?\d unacknowledged/))
         c.text = 3 - Object.keys(s.ack).length + " unacknowledged";
       if (c.text?.startsWith("Sự cố mở ("))
         c.text = "Sự cố mở (" + open.length + ")";
@@ -703,7 +713,17 @@ export function project(
       n.items?.some((x) => x.name?.startsWith("INC-"))
     ) {
       const example = n.items.find((x) => x.name?.startsWith("INC-"))!;
-      n.items = n.items.filter((c) => !c.name?.startsWith("INC-"));
+      n.items = n.items.filter((c) => !c.name?.startsWith("INC-") && !c.name?.startsWith("T07 / AL-"));
+      const sources=Object.values(s.alarmEvents ?? {}).filter(e=>!e.clearedAt);
+      sources.forEach((e,i)=>{
+        const row=structuredClone(example);
+        row.y=90+i*130;
+        row.name="alarm:"+e.id;
+        const [head,body]=textNodes(row);
+        head.text="Trạm "+e.station+" · "+e.device+" · "+clock(e.occurredAt);
+        body.text=alarmNames[e.station]+" · "+(e.recoverAt?"Chờ phục hồi":s.ack[e.station]?"Đã nhận":"Chưa nhận");
+        n.items!.push(row);
+      });
       n.items.push(
         ...open.map((t, i) => {
           const row = structuredClone(example);
@@ -733,7 +753,7 @@ export function project(
       );
       for (const line of s.outstanding || []) {
         const row = structuredClone(example);
-        row.y = 90 + count * 130 + (n.items.length - 4) * 130;
+        row.y = 90 + (n.items.length - 1) * 130;
         row.name = "work:" + line.split(" ")[0];
         const parts = line.split(" · "),
           cells = textNodes(row);
@@ -971,7 +991,7 @@ export function project(
     actions.forEach((value, i) =>
       workspace.items!.push({
         x: 800 + i * 266,
-        y: 946,
+        y: id===26 ? 979 : 940,
         w: 258,
         h: 36,
         text: value,
@@ -1099,6 +1119,18 @@ export function project(
       c.w=1920/9;
       for(const ch of c.items ?? []) ch.x=(c.w-ch.w)/2;
     });
+    if(id===4 && workspace.items.some(t=>t.y===0&&t.w===240)){
+      const template=workspace.items.find(t=>t.y===0&&t.w===240)!;
+      workspace.items=workspace.items.filter(t=>t.y!==0||t.w!==240);
+      const names=["→2 | Trạm bơm","→5 | Cảnh báo","→13 | Xin quyền","→17 | Sự cố","→29 | Rà soát nhiễu","→21 | Bàn giao","→26 | Báo cáo","→16 | Nhật ký","→8 | Hướng dẫn"];
+      workspace.items.unshift(...names.map((name,i)=>{
+        const c=structuredClone(template);
+        c.name=name;c.x=i*1920/9;c.w=1920/9;
+        for(const ch of textNodes(c)){ch.text=name.split(" | ")[1];ch.w=c.w;ch.x=0;}
+        return c;
+      }));
+    }
+    if(id===87) root.name="87 · Xin quyền";
     if(id===87) workspace.items = [...nav, {name:"live:requests",style:0,x:40,y:96,w:1840,h:878}];
     if(base===16) for(const c of workspace.items){
       const index=[40,372,704,1036].indexOf(c.x);

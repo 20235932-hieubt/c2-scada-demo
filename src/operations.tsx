@@ -1224,7 +1224,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
         });
       };
       const openStation = (code: string) => {
-        update({ station: code, "9Trạm": "Trạm " + code });
+        update({ station: code, "9Trạm": "Trạm " + code, ["signal:"+code]:code==="05"?"Mực nước":"Áp suất Bơm 02" });
         go(stationRoute(code, shared));
       };
       if (tag && /^s[1-6]$/.test(tag) && name.includes("Thẻ trạm"))
@@ -1307,12 +1307,13 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
       ) {
         const kind =
           title === "Xin quyền" || tag === "confirm" ? "request" : "review";
+        if(kind==="request") return go(87);
         const tasks = jobs.filter((j) => j.kind === kind);
         const code = stations[id] || data.station || "03";
         const create = () =>
           begin(
             kind,
-            kind === "review" && !["03", "05"].includes(code) ? "03" : code,
+            !["03", "05"].includes(code) ? "03" : code,
             shared?.stopped.includes(code + "-01") ? "02" : "01",
           );
         if (!tasks.length)
@@ -1811,21 +1812,22 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
         const at=e.acknowledgedAt??ack?.at;
         return at?<p key={e.id}>Trạm {e.station} · {ack?.by??shared?.logs.find(l=>l.ref===e.id&&l.action===titles.ack)?.actor} · {clock(at)}</p>:null;
       })}</article>;
-    return <section className={css.alarmRows} data-compact={kind==="monitor"}>
+    return <div className={css.alarmRows} data-compact={kind==="monitor"}>
       {!active.length && <p>Không có cảnh báo hiện hành.</p>}
       {active.map(e=>{
         const k=e.station, ack=shared?.ack[k]||auth.overview?.acknowledged.includes(k);
-        return <div key={e.id}><button onClick={()=>{
+        return <div key={e.id} data-layer={"→a"+Number(k)+" | C2 / Dòng cảnh báo"}><button onClick={()=>{
+          if (!profile) return showDetail(["Trạm "+k+" · "+alarmNames[k],clock(e.occurredAt),"Chỉ xem. Đăng nhập để thao tác."]);
           update({station:k,["signal:"+k]:k==="05"?"Mực nước":"Áp suất Bơm 02"});
           go(k==="03"?(ack?7:6):k==="05"?83:stationRoute(k,shared));
         }}><b>{k==="03"?"▲ Khẩn cấp":k==="04"?"■ Trung bình":"◆ Cao"}</b>
           <span>{clock(e.occurredAt)}</span><span>Trạm {k} / {e.device}</span>
           <strong>{alarmNames[k]}</strong></button>
-          {e.recoverAt?"Chờ phục hồi":ack?"Đã nhận":profile?.role==="operator"?
+          {e.recoverAt?"Chờ phục hồi":ack?"Đã nhận":profile?.role==="operator" && kind!=="monitor"?
             <button onClick={()=>void permit("ack",undefined,{station:k,alarmId:e.id})}>Tiếp nhận</button>:"Chưa nhận"}
         </div>
       })}
-    </section>;
+    </div>;
   }
   return {
     renderLive,
