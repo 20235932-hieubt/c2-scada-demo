@@ -356,12 +356,13 @@ export class Ledger {
     this.demoClock = true;
   }
   tick(now = Date.now()) {
-    const events = this.data.alarmEvents ?? {};
+    const events: NonNullable<Shared["alarmEvents"]> = this.data.alarmEvents ?? {};
     const due = Object.values(events).some(e => e.recoverAt && e.recoverAt <= now);
     if (due || (this.demoClock && (this.data.nextAlarmAt ?? 0) <= now)) {
       this.transact(() => {
         const data = this.data;
-        const live = (data.alarmEvents ??= {});
+        const live: NonNullable<Shared["alarmEvents"]> = data.alarmEvents ?? {};
+        data.alarmEvents = live;
         for (const event of Object.values(live)) {
           const at = event.recoverAt;
           if (!at || at > now) continue;

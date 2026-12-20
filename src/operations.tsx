@@ -1763,7 +1763,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
     return result;
   }
   function renderLive(kind: string) {
-    const active = Object.values(shared?.alarmEvents ?? auth.overview?.alarmEvents ?? {})
+    const active = Object.values<import("./records").AlarmEvent>(shared?.alarmEvents ?? auth.overview?.alarmEvents ?? {})
       .filter(e=>!e.clearedAt).sort((a,b)=>Number(b.station==="03")-Number(a.station==="03") || b.occurredAt-a.occurredAt);
     if(kind==="signal") return <select aria-label="Tín hiệu" value={trend?.signal}
       onChange={e=>update({["signal:"+station]:e.target.value})}>
@@ -1806,7 +1806,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
       </section>;
     }
     if(kind==="history") return <article><strong>Lịch sử tiếp nhận</strong>
-      {[...Object.values(shared?.alarmEvents??{}),...(shared?.alarmHistory??[])].map(e=>{
+      {[...Object.values<import("./records").AlarmEvent>(shared?.alarmEvents??{}),...(shared?.alarmHistory??[])].map(e=>{
         const ack=shared?.alarmEvents?.[e.station]?.id===e.id?shared?.ack[e.station]:undefined;
         const at=e.acknowledgedAt??ack?.at;
         return at?<p key={e.id}>Trạm {e.station} · {ack?.by??shared?.logs.find(l=>l.ref===e.id&&l.action===titles.ack)?.actor} · {clock(at)}</p>:null;

@@ -62,7 +62,7 @@ export function report(s: Shared, d: Values) {
     (shift === "Tất cả" ||
       shift === "Tất cả các ca" ||
       shiftName(at) === shift);
-  const alarms = [...(s.alarmHistory ?? []), ...Object.values(s.alarmEvents ?? {})]
+  const alarms = [...(s.alarmHistory ?? []), ...Object.values<import("./records").AlarmEvent>(s.alarmEvents ?? {})]
     .filter(e => include(e.occurredAt, e.station));
   const acks = alarms.flatMap(e => {
     const at = e.acknowledgedAt ?? (s.alarmEvents?.[e.station]?.id === e.id ? s.ack[e.station]?.at : undefined);
