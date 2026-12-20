@@ -20,7 +20,22 @@ test("shared grid boundaries", () => {
 });
 
 import { Shift } from "../server/shift";
-import { visible, destination } from "../src/workflow";
+import { visible, destination, entryRoute } from "../src/workflow";
+test("station home starts each workspace at pump stations and preserves active navigation",()=>{
+  for(const mode of ["combined","workspace"] as const) {
+    for(const route of [0,14,15,23,26,30,31,50,77,87,88]) {
+      expect(entryRoute(mode,route,false)).toBe(1);
+      if(route) expect(entryRoute(mode,route,true)).toBe(route);
+    }
+  }
+  expect(entryRoute("monitor",7,false)).toBe(7);
+  expect(entryRoute("monitor",0,false)).toBe(1);
+});
+test("station home is visible across roles with outstanding work",()=>{
+  const inbox={...new Shift().inbox(owner),assigned:true,request:"waiting" as const,shift:"incoming" as const};
+  for(const role of ["operator","lead","maintenance","engineer","manager"] as const)
+    expect(visible(role,inbox,entryRoute("combined",14,false))).toBe(true);
+});
 import type { Profile, Role } from "../src/access";
 function actor(user: string, role: Role): Profile {
   return { user, role, name: user, expires: Date.now() + 10000 };

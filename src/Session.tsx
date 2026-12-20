@@ -5,7 +5,7 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import App from "./App";
 import { Auth, call } from "./auth";
 import type { Profile } from "./access";
-import { incidentView, landing, visible, type Inbox } from "./workflow";
+import { incidentView, entryRoute, workflowFallback, visible, type Inbox } from "./workflow";
 type SessionData = Profile & { inbox: Inbox };
 export default function Session() {
   const [profile, set] = useState<SessionData | null>();
@@ -15,9 +15,15 @@ export default function Session() {
   const nav = useNavigate();
   const after = useRef<{ from: number; to: number } | null>(null);
 
-  const { display, requested, select } = useDisplay(useParams().id, profile);
+  const { display, requested: route, select } = useDisplay(useParams().id, profile);
+  const [opened, setOpened] = useState(false);
+  const requested = profile ? entryRoute(display,route,opened) : route;
+  useEffect(() => {
+    if (!profile) setOpened(false);
+    else if (!opened && route===requested) setOpened(true);
+  }, [profile,opened,route,requested]);
   const split = display !== "combined";
-  const fallback = profile ? landing(profile.role, profile.inbox) : 25;
+  const fallback = profile ? workflowFallback(profile.role, profile.inbox) : 25;
   const valid = profile
     ? requested !== 25 && visible(profile.role, profile.inbox, requested)
     : requested === 25;
@@ -39,8 +45,8 @@ export default function Session() {
         : fallback;
   const id = valid ? requested : redirect;
   useEffect(() => {
-    if (split && profile && !valid && display === "workspace") select(redirect);
-  }, [split, profile, valid, display, select, redirect]);
+    if (profile && display === "workspace" && route !== id) select(id);
+  }, [profile, display, route, select, id]);
   useEffect(() => {
     if (after.current?.from !== id) after.current = null;
   }, [id]);
@@ -132,8 +138,7 @@ export default function Session() {
     sessionStorage.setItem("c2.user", account.user);
     set(account);
     localStorage.setItem("c2.auth", display + ":" + Date.now());
-    if (!split)
-      nav("/" + landing(account.role, account.inbox), { replace: true });
+
   }
   async function signOut() {
     await call("logout", {});
@@ -193,7 +198,7 @@ export default function Session() {
       }}
     >
       <Screen.Provider value={{ id, display, select }}>
-        {!split && !valid && <Navigate to={"/" + redirect} replace />}
+        {!split && route !== id && <Navigate to={"/" + id} replace />}
         <App key={(profile?.user || "guest") + display} />
       </Screen.Provider>
     </Auth.Provider>

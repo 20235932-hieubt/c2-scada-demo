@@ -103,7 +103,16 @@ export function visible(role: Role, w: Inbox, id: number) {
   if (id === 78) return role === "operator" || role === "lead";
   return true;
 }
-export function landing(role: Role, w: Inbox) {
+export const STATION_HOME = 1;
+
+// Only the interactive window owns startup navigation. A monitor must follow its workspace.
+export function entryRoute(mode:"combined"|"workspace"|"monitor", requested:number, opened:boolean) {
+  if (mode !== "monitor" && !opened) return STATION_HOME;
+  return requested || STATION_HOME;
+}
+
+// Once inside the app, preserve redirects for workflow steps that have just become invalid.
+export function workflowFallback(role: Role, w: Inbox) {
   if (role === "manager") return 26;
   if (role === "lead")
     return w.request === "waiting"
