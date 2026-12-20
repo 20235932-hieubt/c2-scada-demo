@@ -119,8 +119,6 @@ export default async function handler(
       const shift = Ledger.restore(
         prior ? structuredClone(prior.ledger) : undefined,
       );
-      if (process.env.MONGODB_URI && process.env.MONGODB_DB === demoDatabase)
-        shift.enableDemoClock();
       const state: CloudContext = {
         shift,
         sessions: new Map(),
