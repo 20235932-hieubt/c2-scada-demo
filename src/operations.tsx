@@ -2014,6 +2014,9 @@ export function useOperations(route: number, source?: Item, navigating = false, 
             key={journalFilter.name}
             field={journalFilter}
             value={data["16" + journalFilter.name] || "Tất cả"}
+            from={data["16Từ ngày"]}
+            to={data["16Đến ngày"]}
+            applyRange={(from,to)=>update({"16Từ ngày":from,"16Đến ngày":to})}
             actors={shared?.logs.map(row => row.actor) ?? []}
             close={setJournalFilter}
             pick={v => update({ ["16" + journalFilter.name]: v })}

@@ -1151,6 +1151,33 @@ test("journal filters stay with the trigger during resize and close without rout
   await expect(open).toHaveCount(0);
 });
 
+test("journal applies a range together and cancels edits without changing other filters", async ({ page }) => {
+  await sign(page, "cuong");
+  await page.goto("/#/workspace");
+  const workspace=page.locator('[data-pane="workspace"]');
+  await workspace.locator('[data-layer="→16 | Nhật ký"]').click();
+  const filter=(name:string)=>workspace.locator('[data-layer="'+name+'"]');
+  const popup=page.locator('[data-journal]');
+  await filter("Trạm").click();
+  await popup.getByRole("button",{name:"Trạm 03"}).click();
+  await filter("Từ ngày").click();
+  await popup.getByRole("button",{name:"Tháng trước"}).click();
+  const day=(d:string)=>popup.locator('td[data-day$="-'+d+'"] button');
+  const expected=await day("03").getAttribute("aria-label");
+  await day("03").click();
+  await popup.getByRole("button",{name:"Tháng sau"}).click();
+  const last=await day("06").getAttribute("aria-label");
+  await day("06").click();
+  await popup.getByRole("button",{name:"Áp dụng"}).click();
+  await expect(filter("Từ ngày")).toContainText(expected!);
+  await expect(filter("Đến ngày")).toContainText(last!);
+  await filter("Đến ngày").click();
+  await day("12").click();
+  await popup.getByRole("button",{name:"Hủy"}).click();
+  await expect(filter("Đến ngày")).toContainText(last!);
+  await expect(filter("Trạm")).toContainText("Trạm 03");
+});
+
 test("alarm filters preserve the history and open the current critical alarm", async ({ page }) => {
   await sign(page, "cuong");
   await page.goto("/#/5");

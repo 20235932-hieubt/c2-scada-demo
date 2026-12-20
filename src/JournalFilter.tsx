@@ -1,10 +1,13 @@
 import { useLayoutEffect, useRef } from "react";
-import { CalendarGrid } from "./Calendar";
+import { JournalRange } from "./JournalRange";
 import css from "./App.module.css";
 
 export type JournalAnchor = { anchor: HTMLElement; name: string };
 
-export function JournalFilter({ field: { anchor, name }, value, actors, pick, close }: {
+export function JournalFilter({ field: { anchor, name }, value, actors, pick, close, from, to, applyRange }: {
+  from: string;
+  to: string;
+  applyRange: (from:string, to:string) => void;
   field: JournalAnchor;
   value: string;
   actors: string[];
@@ -57,7 +60,7 @@ export function JournalFilter({ field: { anchor, name }, value, actors, pick, cl
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("focusin", outside);
     document.addEventListener("keydown", escape, true);
-    const initial = el.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ??
+    const initial = el.querySelector<HTMLButtonElement>(calendar ? 'td button[tabindex="0"]' : 'button[aria-pressed="true"]') ??
       el.querySelector<HTMLButtonElement>("button");
     initial?.focus({ preventScroll: true });
     if (initial && !calendar) el.scrollTop = Math.max(0, initial.offsetTop - el.clientHeight / 2);
@@ -71,8 +74,7 @@ export function JournalFilter({ field: { anchor, name }, value, actors, pick, cl
     };
   }, [anchor, calendar, close]);
 
-  const choose = (v: string) => {
-    pick(v);
+  const dismiss = () => {
     close(undefined);
     anchor.focus({ preventScroll: true });
   };
@@ -86,10 +88,11 @@ export function JournalFilter({ field: { anchor, name }, value, actors, pick, cl
         const index = buttons.indexOf(e.target as HTMLButtonElement);
         buttons[(index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length]?.focus();
       }}>
-      {calendar ? <CalendarGrid value={value} onPick={choose} /> :
+      {calendar ? <JournalRange start={from} end={to} editStart={name==="Từ ngày"}
+        cancel={dismiss} apply={(a,b)=>{ applyRange(a,b); dismiss(); }} /> :
         options.map(v => (
           <button key={v} type="button" data-layer={"Chọn / " + v}
-            aria-pressed={value === v} onClick={() => choose(v)}>{v}</button>
+            aria-pressed={value === v} onClick={() => { pick(v); dismiss(); }}>{v}</button>
         ))}
     </div>
   );
