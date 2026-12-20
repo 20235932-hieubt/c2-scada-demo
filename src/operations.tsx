@@ -1,4 +1,4 @@
-import { stations, stationRoute, today, clock } from "./records";
+import { stations, stationRoute, stationSignal, today, clock } from "./records";
 import { ShiftPanel, type Panel } from "./ShiftPanel";
 import { titles, alarmNames, scenarios } from "./records";
 import { IncidentList, IncidentHeading, IncidentInfo, IncidentTeam, IncidentSteps, emptyIncidentView } from "./IncidentWorkspace";
@@ -25,6 +25,7 @@ type Popup = {
   pick: (value: string) => void;
 };
 type Binding = {
+  pressed?: boolean;
   prefetch?: number;
   title?: string;
   value?: string;
@@ -279,7 +280,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
             ? "Mực nước"
             : id === 9 || id === 12
               ? data["9Tín hiệu"] || "Áp suất Bơm 02"
-              : data["signal:"+station] || (station==="05" ? "Mực nước" : "Áp suất Bơm 02"),
+              : stationSignal(station, data),
         event: shared?.alarmEvents?.[station],
         compact: ![6, 7, 9, 12, 83].includes(id),
         clearedAt: shared?.alarmEvents?.[station]?.clearedAt,
@@ -555,6 +556,14 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         ? 17
         : base) + p;
     const result: Binding = { title };
+    if (profile && /^→[ps][1-6] \| Bơm 0[12]$/.test(name)) {
+      const signal="Áp suất "+title;
+      return {
+        title,
+        pressed:trend?.signal===signal,
+        click:()=>update({["signal:"+station]:signal}),
+      };
+    }
     if (sending && id === 13 && (tag === "14" || p.includes("→14")))
       return { value: "Đang gửi…" };
     if (name === "caseDisabled") return {};
@@ -1212,7 +1221,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         });
       };
       const openStation = (code: string) => {
-        update({ station: code, "9Trạm": "Trạm " + code, ["signal:"+code]:code==="05"?"Mực nước":"Áp suất Bơm 02" });
+        update({ station: code, "9Trạm": "Trạm " + code });
         go(stationRoute(code, shared));
       };
       if (tag && /^s[1-6]$/.test(tag) && name.includes("Thẻ trạm"))
@@ -1347,10 +1356,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
             ? data.deviceStation
             : station,
         );
-      if (tag?.match(/^[ps][1-6]$/) && title.startsWith("Bơm ")) {
-        update({ ["signal:"+station]: "Áp suất " + title });
-        return go(stationRoute(station,shared));
-      }
       if (tag === "audio") {
         if (!data.audio) {
           const ctx = new AudioContext(),

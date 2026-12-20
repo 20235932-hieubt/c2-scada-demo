@@ -1051,3 +1051,21 @@ test("requests tab and four log filters are accessible in place", async ({ page 
   await expect(page.locator('[data-layer="Trạm"]')).toBeVisible();
   await expect(page.locator('[data-layer="Loại thao tác"]')).toHaveCount(0);
 });
+
+test("pump focus switches between diagram, buttons and signal dropdown",async({page})=>{
+  await sign(page,"cuong");
+  await page.goto("/#/2");
+  const pane=page.locator('[data-pane="workspace"]');
+  const first=pane.getByRole("button",{name:"Bơm 01",exact:true});
+  const second=pane.getByRole("button",{name:"Bơm 02",exact:true});
+  const frame=pane.locator('[data-layer="Bơm đang chọn"]');
+  await first.first().click();
+  await expect(first.first().locator('[data-layer="Bơm đang chọn"]')).toBeVisible();
+  await expect(first.last()).toHaveAttribute("aria-pressed","true");
+  await expect(pane.getByLabel("Tín hiệu",{exact:true})).toHaveValue("Áp suất Bơm 01");
+  await second.last().click();
+  await expect(second.first().locator('[data-layer="Bơm đang chọn"]')).toBeVisible();
+  await expect(first.last()).toHaveAttribute("aria-pressed","false");
+  await pane.getByLabel("Tín hiệu",{exact:true}).selectOption("Lưu lượng");
+  await expect(frame).toHaveCount(0);
+});

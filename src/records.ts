@@ -176,6 +176,9 @@ export const stations: Record<number, string> = {
   83: "05",
   84: "03",
 };
+export function stationSignal(code: string, values: Record<string,string>) {
+  return values["signal:"+code] || (code==="05" ? "Mực nước" : "Áp suất Bơm 02");
+}
 export function stationRoute(code: string, shared?: Shared) {
   return code === "03" && shared?.stopped.includes("03-01")
     ? 84

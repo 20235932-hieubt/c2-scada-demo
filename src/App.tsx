@@ -147,6 +147,7 @@ function Layer({
         role: "button",
         tabIndex: 0,
         "aria-label": props.title,
+        "aria-pressed": props.pressed,
         onClick: action,
         onPointerEnter: warm,
         onFocus: warm,
