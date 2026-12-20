@@ -772,14 +772,49 @@ test("incident toolbar stays with the assignee without touching fields or the fo
     expect(actions.x+actions.w).toBe(1080);
     expect(fields.filter(n=>n!==actions && n.x<actions.x+actions.w && n.x+n.w>actions.x
       && n.y<actions.y+actions.h && n.y+n.h>actions.y)).toHaveLength(0);
-    for(const field of fields) expect(field.y+field.h).toBeLessThanOrEqual(790);
+    for(const field of fields) expect(field.y+field.h).toBeLessThanOrEqual(700);
     if(id===75) {
-      expect(fields.find(n=>n.name==="Xác nhận hoàn thành")?.y).toBe(690);
-      expect(fields.find(n=>n.name==="Đối soát PLC mô phỏng")?.y).toBe(690);
+      expect(fields.find(n=>n.name==="Xác nhận hoàn thành")?.y).toBe(600);
+      expect(fields.find(n=>n.name==="Đối soát PLC mô phỏng")?.y).toBe(600);
     }
     expect(render("").some(n=>n.name==="live:caseControls")).toBe(false);
     expect(render("yes","Trống").some(n=>n.name==="live:caseControls")).toBe(false);
     ticket.status="Đã xử lý";
     expect(render("yes").some(n=>n.name==="live:caseControls")).toBe(false);
   }
+});
+
+test("incident workspace separates the queue from the active ticket in each state",async()=>{
+  const {load,flatten}=await import("../src/model");
+  const {project}=await import("../src/project");
+  const shared=new Ledger("").inbox(lead).shared;
+  shared.active=shared.tickets[0].id;
+  for (const id of [89,17,19,20,74,75,76,77]) {
+    const src=await load(id===89?17:id);
+    const nodes=flatten(project(src,id,{},shared));
+    expect(nodes.filter(n=>n.name==="live:incidents")).toHaveLength(id===89?1:0);
+    expect(nodes.some(n=>n.name==="Hồ sơ sự cố / Bộ lọc")).toBe(false);
+    expect(nodes.some(n=>n.name==="Chi tiết hồ sơ")).toBe(id!==89);
+    expect(nodes.some(n=>n.name==="live:incidentSteps")).toBe(id!==89);
+    expect(nodes.some(n=>n.name==="live:incidentInfo")).toBe(id!==89);
+  }
+});
+test("incident workspace renders only visible rows and preserves selection during search",async()=>{
+  const {incidentMatches,emptyIncidentView,incidentGroup,IncidentList,IncidentSteps}=await import("../src/IncidentWorkspace");
+  const {renderToStaticMarkup}=await import("react-dom/server");
+  const {createElement}=await import("react");
+  const shared=new Ledger("").inbox(lead).shared;
+  const t={...shared.tickets[0],status:"Chờ tiếp nhận",supervisor:"thanh",description:"Áp suất bất thường"};
+  const view={...emptyIncidentView(),query:"ap suat"};
+  expect(incidentMatches(t,view)).toBe(true);
+  expect(incidentMatches(t,{...view,status:"Đã xử lý"})).toBe(false);
+  expect(incidentGroup(t,lead)).toBe("mine");
+  expect(incidentGroup(t,other)).toBe("waiting");
+  expect(incidentGroup({...t,status:"Đã xử lý"},lead)).toBe("done");
+  const html=renderToStaticMarkup(createElement(IncidentList,{tickets:[t],profile:lead,view,open:()=>{throw Error("Auto select")}}));
+  expect(html).toContain(t.id);
+  expect(html).toContain(t.description);
+  for (const label of ["Đổi người xử lý","Chuyển cấp","Xác nhận hoàn thành","Tiếp nhận và phân công"]) expect(html).not.toContain(label);
+  const steps=renderToStaticMarkup(createElement(IncidentSteps,{ticket:t}));
+  expect(steps.match(/<li /g)).toHaveLength(3);
 });

@@ -634,12 +634,9 @@ test("switch between filtered incidents without changing the selected case of an
     const initialOther = (
       await (await other.request.get("/api/session")).json()
     ).inbox.shared.active;
-    await page.goto("/#/" + incidentView("lead", inbox.inbox));
-    await page.locator('[data-layer="Lọc / Trạng thái"]').click();
-    await page
-      .getByRole("button", { name: "Tất cả", exact: true })
-      .last()
-      .click();
+    await page.locator('[data-layer="→17 | Sự cố"]').click();
+    await expect(page).toHaveURL(/89$/);
+    await page.getByLabel("Tìm sự cố").fill("INC-102");
     await page.locator('[data-layer="ticket:INC-102"]').click();
     await expect(page.locator('[data-layer="Chi tiết hồ sơ"]')).toContainText(
       "INC-102",
@@ -981,37 +978,25 @@ test("additional supervisor accepts the shift and assigns a job without changing
   }
 });
 
-test("empty filter closes the selected case and prevents stale assignment", async ({
-  page,
-}) => {
-  await sign(page, "thanh");
-  const inbox = async () =>
-    (await (await page.request.get("/api/session")).json()).inbox;
-  await page.goto("/#/" + incidentView("lead", await inbox()));
-  await page.locator('[data-layer="Lọc / Trạng thái"]').click();
-  await page
-    .getByRole("button", { name: "Tất cả", exact: true })
-    .last()
-    .click();
-  await page.locator('[data-layer="ticket:INC-102"]').click();
-  const panel = page.locator('[data-layer="Chi tiết hồ sơ"]');
-  await expect(panel).toContainText("INC-102");
-  const original = (await inbox()).shared.tickets;
-  await page.locator('[data-layer="Lọc / Trạm"]').click();
-  await page
-    .getByRole("button", { name: "Trạm 02", exact: true })
-    .last()
-    .click();
-  await expect(panel).toContainText("Điều chỉnh bộ lọc");
-  await expect(panel.getByRole("button")).toHaveCount(0);
-  await page.keyboard.press("Enter");
-  await page.reload();
-  await expect(page).toHaveURL(/#\/1$/);
-  await page.goto("/#/"+incidentView("lead",await inbox()));
-  await expect(panel).toContainText("Điều chỉnh bộ lọc");
-  expect((await inbox()).shared.tickets).toEqual(original);
-  await page.getByRole("button", { name: "Xóa bộ lọc", exact: true }).click();
-  await expect(panel).not.toContainText("Điều chỉnh bộ lọc");
+test("incident filters do not select a case or expose workflow controls", async ({page})=>{
+  await sign(page,"thanh");
+  const read=async()=>(await (await page.request.get("/api/session")).json()).inbox.shared;
+  const start=await read();
+  await page.locator('[data-layer="→17 | Sự cố"]').click();
+  await expect(page).toHaveURL(/89$/);
+  const list=page.getByRole("region",{name:"Danh sách sự cố"});
+  await list.getByLabel("Tìm sự cố").fill("NO-MATCH");
+  await expect(list).toContainText("Không có sự cố phù hợp");
+  await expect(page.locator('[data-layer="Chi tiết hồ sơ"]')).toHaveCount(0);
+  expect((await read()).active).toBe(start.active);
+  await list.getByRole("button",{name:"Xóa bộ lọc"}).click();
+  await list.getByLabel("Tìm sự cố").fill("INC-102");
+  await list.locator('[data-layer="ticket:INC-102"]').click();
+  await expect(page.getByRole("region",{name:"Thông tin sự cố"})).toBeVisible();
+  await expect(list).toHaveCount(0);
+  await page.getByRole("button",{name:"Danh sách sự cố",exact:true}).click();
+  await expect(list.getByLabel("Tìm sự cố")).toHaveValue("INC-102");
+  expect((await read()).tickets).toEqual(start.tickets);
 });
 
 test("theme changes both ways without leaving the guide", async ({ page }) => {

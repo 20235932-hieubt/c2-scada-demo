@@ -1,7 +1,8 @@
 import { stations, stationRoute, today, clock } from "./records";
 import { ShiftPanel, type Panel } from "./ShiftPanel";
 import { titles, alarmNames, scenarios } from "./records";
-import { matches, comparison, report, scope } from "./analytics";
+import { IncidentList, IncidentHeading, IncidentInfo, IncidentTeam, IncidentSteps, emptyIncidentView } from "./IncidentWorkspace";
+import { comparison, report, scope } from "./analytics";
 import { destination, visible } from "./workflow";
 import { contextual } from "./contextual";
 import { Auth } from "./auth";
@@ -76,15 +77,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
   const [scenario, setScenario] = useState<keyof typeof scenarios>("03");
   const f = w?.fields || {};
   const ticket = shared?.tickets.find((t) => t.id === shared.active);
-  const resetFilters = (status = "Chưa hoàn thành") =>
-    update({
-      "17Lọc / Trạng thái": status,
-      "17Lọc / Trạm": "",
-      "17Lọc / Người lập": "",
-      "17Lọc / Thời gian": "",
-      start: "",
-      end: "",
-    });
+  const incidentFilters=useRef(emptyIncidentView());
   const [pendingText, setPendingText] = useState("");
   const [panel, setPanel] = useState<Panel>();
   const panelCase = useRef("");
@@ -109,7 +102,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       !(await permit("selectTicket", undefined, { ticket: t.id }))
     )
       return;
-    resetFilters(t.status === "Đã xử lý" ? "Đã xử lý" : "Chưa hoàn thành");
+
     setPanel(undefined);
     const own = profile.role === "lead" && (t.supervisor || "thanh") === user;
     const worker =
@@ -157,8 +150,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           ? draft.reqPump
           : f.reqPump;
   const data: Values = {
-    "17Lọc / Trạng thái":
-      w?.incident === "done" ? "Đã xử lý" : "Chưa hoàn thành",
+
     "16Từ ngày": today(shared?.started || Date.now()),
     "16Đến ngày": today(),
     "26Từ ngày": today(),
@@ -190,15 +182,8 @@ export function useOperations(route: number, source?: Item, navigating = false, 
   const event = shared?.alarmEvents?.[sourceStation];
   const sourceId = event && !event.clearedAt ? event.id : "";
   const inCases = [17, 19, 20, 74, 75, 76, 77].includes(id);
-  const filtered = inCases
-    ? (shared?.tickets.filter((t) => matches(t, data)) ?? [])
-    : [];
-  const blocked = inCases && !filtered.some((t) => t.id === shared?.active);
-  const replacement = blocked ? filtered[0]?.id : undefined;
-  if (blocked)
-    data.caseBlocked = replacement
-      ? "Đang mở " + replacement + "…"
-      : "Điều chỉnh bộ lọc để xem chi tiết hồ sơ.";
+  const blocked = inCases && !ticket;
+  if (blocked) data.caseBlocked="Hồ sơ không còn trong phạm vi theo dõi.";
   const reportScope = scope(data);
   const jobs = w?.jobs || [];
   const pickJob = async (job: import("./records").Job) => {
@@ -401,27 +386,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       busy.current = false;
     }
   }
-  useEffect(() => {
-    if (!blocked || display === "monitor") return;
-    setPanel(undefined);
-    showDetail(undefined);
-    setPopup(undefined);
-    if (!replacement) return;
-    let stopped = false;
-    const retry = () => {
-      if (stopped) return;
-      if (busy.current) {
-        timer = window.setTimeout(retry, 80);
-        return;
-      }
-      void permit("selectTicket", undefined, { ticket: replacement });
-    };
-    let timer = window.setTimeout(retry, 30);
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }, [blocked, replacement, display, shared?.active]);
   const [calendar, setCalendar] = useState<{
     x: number;
     y: number;
@@ -460,6 +424,10 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (inCases && !detail && !popup && !calendar && !panel) {
+          navigate("/89");
+          return;
+        }
         if (desk && !detail && !popup && !calendar && !panel) {
           navigate("/87");
           return;
@@ -492,6 +460,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
   }, [
     id,
     desk,
+    inCases,
     navigate,
     detail,
     popup,
@@ -651,17 +620,8 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       };
     if (t === "Lịch sử bàn giao" && p === "Phiếu đã xác nhận")
       return { value: "Phiếu đã nhận" };
-    if (tag === "cases" && profile && shared && w)
-      return {
-        title,
-        click: () => {
-          resetFilters();
-          const first = shared.tickets.find((t) => t.status !== "Đã xử lý");
-          if (first) void showCase(first);
-          else if (shared.active) go(destination(profile.role, w, 17));
-          else showDetail(["Không có sự cố mở."]);
-        },
-      };
+    if(profile && (tag==="cases" || (n.items && n.y===0 && (tag==="17" || title==="Sự cố"))))
+      return {title,click:()=>go(89)};
     if (
       blocked &&
       (name === "Chi tiết hồ sơ" || name.startsWith("Tiến trình /"))
@@ -855,19 +815,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     if (name === "Giá trị" || p === "Trạng thái hồ sơ") return {};
     if (name.startsWith("ticket:")) {
       const ticket = shared?.tickets.find((x) => x.id === name.slice(7));
-      if (
-        ticket &&
-        filtered.some((row) => row.id === ticket.id) &&
-        [17, 19, 20, 74, 75, 76, 77].includes(id)
-      )
-        return {
-          title: ticket.id,
-          click: () => {
-            if (ticket.id !== shared?.active)
-              void permit("selectTicket", undefined, { ticket: ticket.id });
-          },
-        };
-      if (inCases) return {};
       if (ticket)
         return {
           title: ticket.id,
@@ -1489,7 +1436,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         return;
       }
       if (name === "Gửi sự cố") {
-        resetFilters("Tất cả");
+
         const description = readField("Mô tả");
         if (!description.trim()) return notify("Nhập mô tả sự cố");
         if (
@@ -1649,7 +1596,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       }
       if (target === 16 && data["16Hồ sơ"]) update({ "16Hồ sơ": "" });
       if (name === "Xóa bộ lọc" || title === "Xóa bộ lọc") {
-        if (inCases) return resetFilters();
+
         const next = Object.fromEntries(
           Object.entries(draft).filter(
             ([k]) =>
@@ -1812,6 +1759,12 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       onChange={e=>update({["signal:"+station]:e.target.value})}>
       {["Áp suất Bơm 01","Áp suất Bơm 02","Áp suất đường xả chung","Lưu lượng","Mực nước"].map(v=><option key={v}>{v}</option>)}
     </select>;
+    if(kind==="incidents" && profile) return <IncidentList profile={profile} tickets={shared?.tickets??[]}
+      view={incidentFilters.current} open={t=>void showCase(t)}/>;
+    if(kind==="incidentHeading" && ticket) return <IncidentHeading ticket={ticket} back={()=>go(89)}/>;
+    if(kind==="incidentInfo" && ticket) return <IncidentInfo ticket={ticket}/>;
+    if(kind==="incidentTeam" && ticket) return <IncidentTeam ticket={ticket}/>;
+    if(kind==="incidentSteps" && ticket) return <IncidentSteps ticket={ticket}/>;
     if(kind==="caseControls") {
       if (!w?.canSupervise || !ticket || ticket.status==="Đã xử lý" || blocked) return null;
       return <div role="group" aria-label="Điều phối sự cố" className={css.caseControls}>
