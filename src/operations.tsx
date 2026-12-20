@@ -13,6 +13,7 @@ import { useContext, useRef } from "react";
 import Calendar from "./Calendar";
 import { LeadOverview } from "./LeadOverview";
 import { JournalFilter, type JournalAnchor } from "./JournalFilter";
+import { JournalDetail } from "./JournalDetail";
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { Screen, useScreenNavigation } from "./display";
 import { useForm } from "react-hook-form";
@@ -277,7 +278,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
   const previousRequest = useRef(w?.request);
   const previousReview = useRef(w?.review);
   const priorCase = useRef({ id: shared?.active, status: w?.incident });
-  const [detail, showDetail] = useState<string[]>();
+  const [detail, showDetail] = useState<string[] | import("./records").EventRow>();
   const trend = [1, 2, 3, 6, 7, 9, 12, 80, 81, 82, 83, 84].includes(id)
     ? {
         station,
@@ -868,6 +869,11 @@ export function useOperations(route: number, source?: Item, navigating = false, 
             ),
         };
     }
+    const entry = n.journalEntry;
+    if (entry && id === 16) return {
+      title: name,
+      click: () => showDetail(entry),
+    };
     if (name.startsWith("Sự kiện ") || /^Bản ghi [1-7]$/.test(name))
       return {
         title: name,
@@ -1988,7 +1994,15 @@ export function useOperations(route: number, source?: Item, navigating = false, 
               }}
             />
           )}
-        {detail && (
+        {detail && !Array.isArray(detail) && (
+          <JournalDetail entry={detail} close={()=>showDetail(undefined)}
+            receipt={shared?.received.some(r=>r.id===detail.ref) ? ()=>{
+              showDetail(undefined);
+              update({receipt:detail.ref});
+              go(64);
+            } : undefined}/>
+        )}
+        {Array.isArray(detail) && (
           <div className={css.detail} role="dialog" aria-label="Chi tiết">
             <article>
               {detail.map((v, i) => (

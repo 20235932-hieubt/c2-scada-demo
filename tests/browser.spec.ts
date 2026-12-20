@@ -250,6 +250,17 @@ test("select person and filter", async ({ page }) => {
   await expect(
     page.locator('[data-layer^="Sự kiện EV-"]').first(),
   ).toContainText("Thành");
+  const row = page.locator('[data-layer^="Sự kiện EV-"]').filter({hasText:"Kiểm thử lọc theo người thực hiện"}).first();
+  await row.click();
+  const dialog = page.getByRole("dialog",{name:"Chi tiết nhật ký"});
+  await expect(dialog.locator("time")).toHaveText(/\d{2}:\d{2}:\d{2} · \d{2}\/\d{2}\/\d{4}/);
+  await expect(dialog.locator("dd")).toHaveText(["Thành","Trạm 05",/^EV-/,"Cảnh báo tạm gác","Kiểm thử lọc theo người thực hiện"]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(row).toBeFocused();
+  await row.click();
+  await dialog.getByRole("button",{name:"Đóng"}).click();
+  await expect(dialog).toHaveCount(0);
   await expect(page.locator('[data-layer="Bản ghi 1"]')).toHaveCount(0);
 });
 test("approval rejection requires a comment", async ({ page }) => {

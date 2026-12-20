@@ -193,6 +193,7 @@ function journal(n: Item, d: Values, s: Shared) {
     .map((e) => {
       const row = structuredClone(first);
       row.name = "Sự kiện " + e.ref;
+      row.journalEntry = e;
       fill(row, [
         clock(e.at),
         e.actor,

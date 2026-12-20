@@ -1,4 +1,5 @@
 export interface Item {
+  journalEntry?: import("./records").EventRow;
   name?: string;
   x: number;
   y: number;
