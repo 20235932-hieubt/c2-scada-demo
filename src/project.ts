@@ -4,6 +4,8 @@ import { flatten, type Item } from "./model";
 import { stationView, readings } from "./stations";
 import {
   clock,
+  duration,
+  titles,
   today,
   stations,
   stationSignal,
@@ -42,6 +44,13 @@ function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
       n.items.push({name:"live:monitor",style:0,x:32,y:804,w:1856,h:218});
     }
     if (n.items) {
+      // Reserve space for eight digits on the live clocks and the alarm detail strip.
+      if (["Tiêu đề màn giám sát","Thanh điều hành / C2","Thanh điều hành / Phiên làm việc"].includes(n.name??"")) {
+        for (const c of n.items) if (/^\d{2}:\d{2}:\d{2}$/.test(c.text??"")) c.w=134;
+      }
+      if(n.items.some(c=>c.y===72 && c.x===24 && /^\d{2}:\d{2}$/.test(c.text??""))) {
+        for(const c of n.items) if(c.y===72 && c.x===108) c.x=138;
+      }
       const site = n.name?.match(/^→s([1-6]) .*Thẻ trạm/)?.[1];
       if (site && active.includes("0"+site) && ["1","2","6"].includes(site)) {
         const badge=flatten(n).find(v=>v.items?.some(t=>t.text==="Không cảnh báo" || t.text==="No alarms"));
@@ -139,15 +148,17 @@ function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
       .replace(/^-?\d chưa nhận$/, pending + " chưa nhận")
       .replace(/^-?\d unacknowledged/, pending + " unacknowledged");
     if (n.name === "live:monitor") continue;
-    if (n.text.includes("13/12/2026") || n.text.includes("03:02:")) continue;
-    const time = n.text.match(/(03:02|02:56|02:59)(?!:)/)?.[1];
+    // Match only the standalone minute placeholders in exported alarm layers.
+    // Full event times can themselves contain a sequence such as 02:59.
+    if (n.text.includes("13/12/2026")) continue;
+    const time = n.text.match(/(?<![\d:])(03:02|02:56|02:59)(?![\d:])/)?.[1];
     if (time) {
-      const event =
-        events?.[time === "03:02" ? "03" : time === "02:56" ? "05" : "04"];
-      n.text = n.text.replace(
-        time,
-        event ? clock(event.occurredAt).slice(0, 5) : "Chưa xác định",
-      );
+      const event = events?.[time === "03:02" ? "03" : time === "02:56" ? "05" : "04"];
+      const standalone=n.text===time;
+      n.text=n.text.replace(time,event ? clock(event.occurredAt) : "—");
+      if (standalone) n.w=n.x===36?86:96;
+      else if (n.text.startsWith("Từ ") || n.text.startsWith("Since ")) n.w=158;
+      else if (n.w<500) n.w+=56;
     }
   }
 }
@@ -226,7 +237,7 @@ function receipts(n: Item, d: Values, s: Shared) {
         row.name = r.id;
         fill(row, [
           r.id,
-          today(r.at) + "    " + clock(r.at).slice(0, 5),
+          today(r.at) + " · " + clock(r.at),
           r.sender,
           r.recipient,
           r.alarms.length + " cảnh báo   ·   " + r.open.length + " việc mở",
@@ -258,7 +269,7 @@ function receipts(n: Item, d: Values, s: Shared) {
             ? r.sender
             : c.x < 800
               ? r.recipient
-              : today(r.at) + "    " + clock(r.at).slice(0, 5);
+              : today(r.at) + " · " + clock(r.at);
         c.w = 355;
       }
       if (c.y === 630) {
@@ -307,6 +318,8 @@ function caseHistory(n: Item, s: Shared) {
       detail: "",
       result: "",
     });
+  const finished = events.find(e=>e.action===titles.finish);
+  const multipleDays=events.some(e=>today(e.at)!==today(ticket.at));
   const rows = events.map((e, i) => ({
     x: 0,
     y: i * 56,
@@ -314,7 +327,7 @@ function caseHistory(n: Item, s: Shared) {
     h: 56,
     name: "Sự kiện " + ticket.id,
     style: 59,
-    items: [clock(e.at), e.actor, e.action, e.result].map((text, j) => ({
+    items: [multipleDays ? today(e.at).slice(0,5)+" "+clock(e.at) : clock(e.at), e.actor, e.action, e.result].map((text, j) => ({
       x: [0, 188, 404, 745][j],
       y: 10,
       w: [170, 200, 328, 280][j],
@@ -335,12 +348,15 @@ function caseHistory(n: Item, s: Shared) {
     items: rows,
   });
   for (const c of textNodes(n)) {
-    if (c.y === 418) c.text = today(ticket.at);
-    if (c.y === 717)
-      c.text =
-        "Thời gian từ khi lập đến khi hoàn thành    ·    " +
-        Math.max(0, Math.round((events.at(-1)!.at - ticket.at) / 60000)) +
-        " phút";
+    if (c.y === 418) {
+      c.text = multipleDays ? "Ngày / giờ" : today(ticket.at);
+      c.w = 136;
+    }
+    if (c.y === 717) {
+      c.w = 1048;
+      c.text = "Thời gian xử lý (giờ:phút:giây)    ·    " +
+        (finished && finished.at >= ticket.at ? duration((finished.at-ticket.at)/1000) : "—");
+    }
   }
 }
 function equipment(
@@ -814,6 +830,7 @@ export function project(
           : source && !source.clearedAt && d.createAlarm !== ""
             ? source.occurredAt
             : undefined;
+        n.w = 360;
         n.text = at
           ? clock(at) + " · " + today(at)
           : "Chưa xác định";

@@ -21,7 +21,7 @@ function CurrentTime() {
     const timer = setInterval(() => setTime(clock()), 1000);
     return () => clearInterval(timer);
   }, []);
-  return <time>{time}</time>;
+  return <time dateTime={time} title="Giờ Việt Nam (UTC+7)">{time}</time>;
 }
 // The grid and type use the width of their own display, even across unequal windows.
 const panelStyles = styles.map((raw) => {
@@ -199,7 +199,7 @@ function Layer({
         style={style}
         {...interactive}
       >
-        {["Tiêu đề màn giám sát", "Thanh điều hành / C2"].includes(
+        {["Tiêu đề màn giám sát", "Thanh điều hành / C2", "Thanh điều hành / Phiên làm việc"].includes(
           parent.name || "",
         ) && /^\d{2}:\d{2}:\d{2}$/.test(node.text) ? (
           <CurrentTime />

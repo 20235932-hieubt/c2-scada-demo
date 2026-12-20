@@ -81,6 +81,7 @@ export function Trend({
         ...style,
         pointerEvents: "auto",
         fontSize: 16,
+        fontVariantNumeric: "tabular-nums",
         cursor: "crosshair",
       }}
       viewBox="0 0 886 410"
@@ -127,7 +128,7 @@ export function Trend({
       ))}
       {[0, 30, 60, 90, 120].map((i) => (
         <text key={i} x={x(i)} y="353" textAnchor="middle">
-          {clock(when(i)).slice(0, 5)}
+          {clock(when(i))}
         </text>
       ))}
       {Number.isFinite(current) ? (
@@ -196,8 +197,8 @@ export function Trend({
                   fill={color}
                 />
               )}
-              <g transform={"translate(" + Math.min(x(hover), 670) + " 38)"}>
-                <rect width="198" height="36" rx="4" fill="#242729" />
+              <g transform={"translate(" + Math.min(x(hover), 650) + " 38)"}>
+                <rect width="224" height="36" rx="4" fill="#242729" />
                 <text x="10" y="24" fill="white">
                   {clock(when(hover)) +
                     " · " +

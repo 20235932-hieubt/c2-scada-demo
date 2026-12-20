@@ -127,11 +127,11 @@ export function contextual(
         return (
           ticket.owner +
           "   ·   " +
-          clock(ticket.at).slice(0, 5) +
+          clock(ticket.at) +
           (id === 17 ? "   ·   " + today(ticket.at) : "")
         );
       if (t.startsWith("Thành   ·") && assigned)
-        return assigned.actor + "   ·   " + clock(assigned.at).slice(0, 5);
+        return assigned.actor + "   ·   " + clock(assigned.at);
       if (t.startsWith("Trạm 03") && ticket.device)
         return "Trạm " + ticket.station + "   /   " + ticket.device;
       if (t.startsWith("Trạm 03"))
