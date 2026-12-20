@@ -877,3 +877,51 @@ test("completion popup has only cancel and confirm and records the result withou
   expect(l.data.tickets.find(t=>t.id===ticket)).toMatchObject({status:"Đã xử lý",verifiedBy:lead.user,result});
   expect(l.data.logs.find(e=>e.ref===ticket && e.result==="Đã xử lý")?.detail).toBe(result);
 });
+
+test("SCADA time uses 24-hour Vietnam clocks, leading zeroes and unbounded elapsed hours",async()=>{
+  const {clock,duration}=await import("../src/records");
+  expect(clock(Date.parse("2026-12-13T17:00:04Z"))).toBe("00:00:04");
+  expect(clock(Date.parse("2026-12-13T16:59:59Z"))).toBe("23:59:59");
+  expect(clock(Number.NaN)).toBe("—");
+  expect(duration(0)).toBe("00:00:00");
+  expect(duration(90061)).toBe("25:01:01");
+  expect(duration(-62)).toBe("-00:01:02");
+});
+test("SCADA time keeps alarm seconds and the actual completion interval across midnight",async()=>{
+  const {load,flatten}=await import("../src/model");
+  const {project}=await import("../src/project");
+  const {titles}=await import("../src/records");
+  const l=new Ledger("");
+  const shared=l.inbox(lead).shared;
+  const ticket=shared.tickets[0];
+  ticket.at=Date.parse("2026-12-13T16:59:57Z");
+  shared.active=ticket.id;
+  ticket.status="Đã xử lý";
+  const finish=ticket.at+125000;
+  const base={actor:"Thành",ref:ticket.id,station:ticket.station,detail:"",result:""};
+  shared.logs=[{...base,action:titles.finish,at:finish},{...base,action:titles.create,at:ticket.at}];
+  const scene=flatten(project(await load(20),20,{},shared));
+  expect(scene.some(n=>n.text?.endsWith("00:02:05"))).toBe(true);
+  expect(scene.some(n=>n.text==="13/12 23:59:57")).toBe(true);
+  expect(scene.some(n=>n.text==="14/12 00:02:02")).toBe(true);
+  shared.alarmEvents!["03"].occurredAt=Date.parse("2026-12-13T20:02:39Z");
+  const station=flatten(project(await load(2),2,{},shared));
+  expect(station.some(n=>n.text?.includes("Áp suất cao") && n.text.endsWith("03:02:39"))).toBe(true);
+  expect(station.some(n=>n.text==="03:02:39" && n.w>=90)).toBe(true);
+  expect(station.some(n=>n.text==="03:03:09")).toBe(true);
+});
+test("SCADA time displays seconds on trend ticks and handover receipts",async()=>{
+  const {load,flatten}=await import("../src/model");
+  const {project}=await import("../src/project");
+  const {Trend}=await import("../src/Trend");
+  const {createElement}=await import("react");
+  const {renderToStaticMarkup}=await import("react-dom/server");
+  const shared=new Ledger("").inbox(owner).shared;
+  shared.received=[{id:"SH-108",sender:"A",recipient:"B",open:[],alarms:[],note:"",at:Date.parse("2026-12-13T17:02:59Z")}];
+  for(const id of [62,64]) {
+    const nodes=flatten(project(await load(id),id,{},shared));
+    expect(nodes.some(n=>n.text==="14/12/2026 · 00:02:59")).toBe(true);
+  }
+  const html=renderToStaticMarkup(createElement(Trend,{style:{},config:{station:"03",range:"30 phút",signal:"Áp suất Bơm 01",compact:true}}));
+  expect(html.match(/>\d\d:\d\d:\d\d<\/text>/g)).toHaveLength(5);
+});

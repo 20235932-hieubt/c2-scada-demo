@@ -119,8 +119,21 @@ export type Shared = {
 };
 export const today = (at = Date.now()) =>
   new Date(at).toLocaleDateString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+const vietnamClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Ho_Chi_Minh", hourCycle: "h23",
+  hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
 export const clock = (at = Date.now()) =>
-  new Date(at).toLocaleTimeString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
+  Number.isFinite(at) && Math.abs(at) <= 8.64e15 ? vietnamClock.format(at) : "—";
+
+// Elapsed hours must not wrap at midnight.
+export function duration(seconds: number) {
+  if (!Number.isFinite(seconds)) return "—";
+  const total = Math.round(Math.abs(seconds));
+  return (seconds < 0 && total ? "-" : "") +
+    [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
+      .map(n => String(n).padStart(2, "0")).join(":");
+}
 export const iso = (v: string) => v.split("/").reverse().join("");
 export const pumpKey = (station: string, pump: string) => station + "-" + pump;
 export const titles: Record<string, string> = {

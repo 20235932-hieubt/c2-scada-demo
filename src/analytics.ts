@@ -1,6 +1,7 @@
 import { indicators, qualityKinds, validScope } from "./metrics";
 import {
   clock,
+  duration,
   today,
   iso,
   titles,
@@ -120,8 +121,8 @@ export function report(s: Shared, d: Values) {
     ...indicators.map((name, i) => {
       const n = numbers[i],
         baseline = old?.values[i],
-        unit = i === 0 ? "%" : i === 1 ? " s" : "";
-      const fmt = (v: number) => v.toFixed(i === 0 ? 1 : 0).replace(".", ",");
+        unit = i === 0 ? "%" : "";
+      const fmt = (v: number) => i === 1 ? duration(v) : v.toFixed(i === 0 ? 1 : 0).replace(".", ",");
       const diff =
         n === null || baseline === undefined
           ? null
@@ -141,6 +142,6 @@ export function report(s: Shared, d: Values) {
 export function comparison(s: Shared, d: Values) {
   const old = s.baselines?.[scope(d).key];
   return old
-    ? "Nguồn đối chiếu · " + old.source + " · " + today(old.at)
+    ? "Nguồn đối chiếu · " + old.source + " · " + today(old.at) + " · " + clock(old.at)
     : "Chưa có dữ liệu gốc cùng phạm vi. Không đủ cơ sở so sánh.";
 }
