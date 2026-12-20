@@ -253,9 +253,15 @@ function Layer({
     </div>
   );
 }
-type View = { id: number; item: Item; monitor?: Item };
+type View = { id: number; item: Item; monitor?: Item; requests?: Record<number,Item> };
 async function loadView(id: number, previous?: Item): Promise<View> {
-  const item = await load(id === 87 ? 13 : id);
+  if (id === 87) {
+    // Keep the monitor in place and switch only the original request workspace.
+    const templates = await Promise.all([13,14,15,50,51,52,53,54,86].map(n=>loadView(n,previous)));
+    const requests = Object.fromEntries(templates.map(v=>[v.id,v.item]));
+    return {...templates[0],id,requests};
+  }
+  const item = await load(id);
   if (item.w === 3840) return { id, item, monitor: item.items![0] };
   if (item.w !== 1920) return { id, item, monitor: previous };
   // Workflow details in Figma contain only the workspace. Keep the paired display mounted.
@@ -274,8 +280,8 @@ export default function App() {
   const last = useRef<View | undefined>(undefined);
   const transition = useRef<ViewTransition | undefined>(undefined);
   const id = loaded?.id ?? target;
-  const source = loaded?.item;
-  const ops = useOperations(id, source, id !== target);
+  const ops = useOperations(id, loaded?.item, id !== target, loaded?.requests);
+  const source = ops.source;
   const stage = useRef<HTMLElement>(null);
   const pending = id !== target;
   useLayoutEffect(() => {
@@ -373,7 +379,7 @@ export default function App() {
   }, [code]);
   const scene =
     source &&
-    project(source, id, ops.data, ops.shared, diagram, ops.jobs, ops.overview);
+    project(source, ops.viewId, ops.data, ops.shared, diagram, ops.jobs, ops.overview);
 
   useEffect(() => {
     if (id === 25 && source)

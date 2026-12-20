@@ -560,20 +560,6 @@ export function project(
         }
       }
     }
-    if (id === 14 && n.name === "Thông tin yêu cầu") {
-      const other = jobs.find(
-        (j) => j.kind === "request" && j.id !== d.activeRequest,
-      );
-      for (const c of textNodes(n).filter((c) => c.y >= 582)) {
-        c.text = other
-          ? c.y === 582
-            ? other.id + " · Trạm " + other.station + " / Bơm " + other.pump
-            : other.actor + " · " + other.status
-          : "";
-        c.w = 600;
-        c.name = other ? "job:" + other.id : "Giá trị";
-      }
-    }
     if (
       id === 31 &&
       d.repair === "yes" &&
@@ -921,7 +907,7 @@ export function project(
       if (id >= 85)
         n.text = n.text
           .replace("Cường", d.actor)
-          .replace("PLC-110", s.restart?.ref || "—");
+          .replace("PLC-110", d.requestCommand || s.restart?.ref || "—");
     }
     if ([29, 30, 32, 79].includes(id)) {
       if (n.text === "2 yêu cầu")
@@ -1130,8 +1116,42 @@ export function project(
         return c;
       }));
     }
-    if(id===87) root.name="87 · Xin quyền";
-    if(id===87) workspace.items = [...nav, {name:"live:requests",style:0,x:40,y:96,w:1840,h:878}];
+    if ([13,14,15,50,51,52,53,54,86,87].includes(id)) {
+      const info = workspace.items.find(n=>n.name===(id===86?"Ngữ cảnh và hồ sơ":"Thông tin yêu cầu"));
+      const action = workspace.items.find(n=>n.x===774 && n.w===1106);
+      if (info?.items && action) {
+        if(id===87){
+          root.name="87 · Xin quyền";
+          workspace.items=workspace.items.filter(n=>n.y===0 || n===info || n===action || n.y===88);
+          info.y=action.y=154;
+          info.h=action.h=820;
+          info.items=[];
+          action.items=[{name:"live:requestEmpty",x:30,y:30,w:1046,h:760,style:0}];
+        } else if(id!==86) {
+          // Retain the original heading and field styles, with room for a scrollable list.
+          info.items=info.items.filter(n=>n.y<560);
+          for (const n of info.items) {
+            if(n.y<100) continue;
+            const i=Math.floor((n.y-108)/116);
+            const value=n.y>108+i*116;
+            n.x=value?260:30;
+            n.w=value?412:224;
+            n.y=106+i*52+(value?0:2);
+            if (i===3 && value && id!==13) {
+              n.name="live:requestReason";
+              n.h=78;
+              delete n.text;
+            }
+          }
+          if(d.archivedRequest) {
+            action.name="Kết quả phê duyệt";
+            action.items=[{name:"live:decision",x:34,y:28,w:1038,h:620,style:0}];
+          }
+        }
+        const top=id===87?24:id===86?486:356;
+        info.items.push({name:"live:requests",x:28,y:top,w:646,h:info.h-top-20,style:0});
+      }
+    }
     if(base===16) for(const c of workspace.items){
       const index=[40,372,704,1036].indexOf(c.x);
       if(index<0 || ![196,235].includes(c.y)) continue;

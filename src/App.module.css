@@ -523,12 +523,6 @@
 .live button:hover,.live button[aria-pressed=true] {box-shadow:inset 0 0 0 2px currentColor}
 .live article,.alarmRows {border:1px solid var(--cd6d8da);border-radius:.7em;background:var(--cfafbfc);overflow:auto;height:100%;padding:1.35em}
 .live p {margin:.7em 0;overflow-wrap:anywhere}
-.requestDesk {display:grid;grid-template-columns:minmax(0,1fr) 38%;grid-template-rows:auto minmax(0,1fr);height:100%;gap:1.4em}
-.requestDesk header {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
-.requestDesk h1 {font-size:1.5em;font-weight:600}
-.requestDesk h2 {font-size:1.15em;color:var(--c205e84);font-weight:600;margin-bottom:1em}
-.requestDesk article:last-of-type button {width:100%;display:grid;text-align:left;gap:.3em;margin-bottom:.7em;padding:.95em}
-.requestDesk button span {font-weight:400}
 .alarmRows {padding:0 .65em;font-size:.86em}
 .alarmRows>div {display:grid;grid-template-columns:1fr 8em;align-items:center;gap:.4em;min-height:20%;border-bottom:1px solid var(--cd6d8da)}
 .alarmRows button:first-child {display:flex;justify-content:space-between;align-items:center;gap:.4em;background:transparent;color:inherit;padding:.35em}
@@ -536,17 +530,20 @@
 .alarmRows[data-compact=true] {font-size:1em}
 .alarmRows[data-compact=true]>div {min-height:33%;font-size:1.1em}
 
-.requestDesk article {min-width:0;overflow-wrap:anywhere}
-.requestDesk article:last-of-type button:not([aria-pressed=true]) {background:transparent;color:inherit;box-shadow:inset 0 0 0 1px var(--cd6d8da)}
-.requestDesk article:last-of-type button:hover {background:var(--c2-info-bg);color:var(--c2-info)}
-.requestTitle,.requestActions {display:flex;align-items:center;gap:.8em;flex-wrap:wrap}
-.requestTitle {margin-bottom:1.15em}
-.requestTitle h2 {margin:0}
-.requestTitle span {border-radius:2em;padding:.28em .8em;font-size:.88em;background:var(--c2-info-bg);color:var(--c2-info)}
-.requestNote {padding:1em 1.2em;border-radius:.6em;background:var(--cf2f3f4);margin:1.3em 0;white-space:pre-wrap}
-.requestNote p {margin:.35em 0 0}
-.requestDesk textarea {display:block;width:100%;min-height:6em;margin-top:.5em;padding:.8em;border-radius:.5em;border:1px solid var(--ca8adb1);background:transparent;color:inherit;resize:vertical}
-.requestActions {margin-top:1.35em}
-.requestActions button[data-reject] {color:var(--c2-error);background:var(--c2-error-bg)}
-.requestDesk button:disabled {opacity:.6;cursor:progress}
-.requestDesk :is(textarea,button):focus-visible {outline:2px solid var(--c2-info);outline-offset:2px}
+.requestList {height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);border-top:1px solid var(--ca8adb1);gap:.55em}
+.requestList header {display:flex;align-items:center;justify-content:space-between;padding-top:.8em}
+.requestList h2,.decision h2,.requestEmpty h2 {font-size:1.2em;font-weight:600;color:var(--c24272a)}
+.requestList h2 span {font-size:.85em;font-weight:400;color:var(--c4d5358)}
+.requestList header button {font-size:.92em}
+.requestList>div {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.requestList>div button {display:grid;grid-template-columns:1fr auto;gap:.15em .5em;align-items:center;width:100%;font-size:.95em;text-align:left;background:transparent;color:inherit;padding:.5em .85em;border-radius:.35em}
+.requestList>div button+button {border-top:1px solid var(--cd6d8da)}
+.requestList>div button span:nth-child(even) {text-align:right}
+.requestList>div button span:nth-child(n+3) {font-size:.94em;font-weight:400}
+.requestList>div button:is(:hover,[aria-pressed=true]) {background:var(--c2-info-bg);color:var(--c2-info);box-shadow:inset .22em 0 currentColor}
+.requestList button:focus-visible {outline:2px solid var(--c2-info);outline-offset:-2px}
+.requestReason {font-size:1.05em;font-weight:600;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere}
+.decision h2 {border-bottom:1px solid var(--ca8adb1);padding-bottom:1em}
+.decision p {padding:.6em 0;border-bottom:1px solid var(--cd6d8da)}
+.decision button {margin-top:1em}
+.requestEmpty {display:grid;place-content:center;text-align:center;height:100%}

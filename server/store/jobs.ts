@@ -141,6 +141,9 @@ export function summarize(j: Work, p: Profile): Job {
   return {
     kind,
     id,
+    requestFields: Object.fromEntries(
+      Object.entries(f).filter(([key]) => key.startsWith("req")),
+    ),
     station: f.reqStation,
     pump: f.reqPump,
     actor: f.reqOwner,
