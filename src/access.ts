@@ -14,6 +14,7 @@ export interface Profile {
 }
 const restrictions: Record<number, Role[]> = {
   87: ["operator", "lead"],
+  88: ["operator", "lead"],
   62: ["operator"],
   64: ["operator"],
   13: ["operator"],
@@ -50,7 +51,7 @@ export function canView(role: Role, id: number) {
   return (
     Number.isInteger(id) &&
     id >= 1 &&
-    id <= 87 &&
+    id <= 88 &&
     (!restrictions[id] || restrictions[id].includes(role))
   );
 }

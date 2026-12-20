@@ -5,6 +5,8 @@ import { matches, comparison, report, scope } from "./analytics";
 import { destination, visible } from "./workflow";
 import { contextual } from "./contextual";
 import { Auth } from "./auth";
+import { useLocation } from "react-router-dom";
+import { RequestList, RequestHeading, RequestInfo, FollowRequest, type RequestView } from "./RequestWorkspace";
 import { roles, canView, allowed } from "./access";
 import { useContext, useRef } from "react";
 import Calendar from "./Calendar";
@@ -42,10 +44,12 @@ export function useOperations(route: number, source?: Item, navigating = false, 
   const requests = (inbox?.jobs??[]).filter(j=>j.kind==="request");
   const decisions = inbox?.shared?.decisions??[];
   const rows = [...requests,...decisions];
-  const desk = route===87 && !!templates;
-  const selected = desk ? rows.find(j=>j.id===draft.selectedRequest)
-    ?? requests.find(j=>j.id===inbox?.fields.reqId) ?? rows[0] : undefined;
-  const id = selected?.target ?? (desk && profile?.role==="operator" ? 13 : route);
+  const { search } = useLocation();
+  const view=useRef<RequestView>({group:"all",query:"",scroll:0});
+  const desk = route===88 && !!templates;
+  const requestId = display==="combined" ? new URLSearchParams(search).get("request") : draft.selectedRequest;
+  const selected = desk ? rows.find(j=>j.id===requestId) : undefined;
+  const id = selected?.target ?? route;
   const scene = templates?.[id] ?? source;
   const archived = !!selected && decisions.includes(selected);
   // Never mix timestamps, PLC IDs or notes from two different requests.
@@ -134,6 +138,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     (id === 9 ? draft["9Trạm"]?.slice(-2) : draft.station) ||
     "03";
   const requesting = [13, 55].includes(id) && w?.request !== "waiting";
+  const currentRequest=requesting ? undefined : selected ?? rows.find(j=>j.id===f.reqId);
   const starting = id === 85 || id === 86;
   const deviceStation =
     id === 86
@@ -199,8 +204,11 @@ export function useOperations(route: number, source?: Item, navigating = false, 
   const pickJob = async (job: import("./records").Job) => {
     if (job.kind === "request") {
       if (busy.current) return;
-      update({selectedRequest:job.id});
-      if (!desk) go(87);
+      if(display==="combined") navigate("/88?request="+encodeURIComponent(job.id));
+      else {
+        update({selectedRequest:job.id});
+        go(88);
+      }
       return;
     }
     if (await permit("selectWork", undefined, { id: job.id })) go(job.target);
@@ -452,6 +460,10 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (desk && !detail && !popup && !calendar && !panel) {
+          navigate("/87");
+          return;
+        }
         if (
           !detail &&
           !popup &&
@@ -479,6 +491,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     };
   }, [
     id,
+    desk,
     navigate,
     detail,
     popup,
@@ -962,10 +975,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     if (id === 54 && name === "Tạo yêu cầu mới")
       return {
         title,
-        click: () => {
-          update({ reqStation: f.reqStation, reqPump: f.reqPump });
-          go(13);
-        },
+        click: () => void begin("request", f.reqStation, f.reqPump),
       };
     if (name === "Gửi bàn giao · Chưa chọn người nhận") return {};
     if ([63, 65].includes(id) && p === "Ghi chú bàn giao" && t)
@@ -1316,6 +1326,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           go(50);
         return;
       }
+      if (desk && id===15 && tag==="2") return go(87);
       if ((id === 15 && tag === "2") || (id === 85 && tag === "48"))
         return openStation(data.deviceStation);
       if ((tag === "help" || target === 8) && id !== 8)
@@ -1714,9 +1725,8 @@ export function useOperations(route: number, source?: Item, navigating = false, 
             comment: readField("Ý kiến trưởng ca"),
           })
         ) {
-          update({selectedRequest:f.reqId});
           notify(tag === "15" ? "Đã phê duyệt." : "Đã từ chối.");
-          go(87);
+          if(!desk) go(87);
         }
         return;
       }
@@ -1754,7 +1764,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         return;
       }
       if (tag === "34" && !(await permit("confirm"))) return;
-      if (tag === "34") return desk ? update({selectedRequest:f.reqId}) : go(50);
+      if (tag === "34") return desk ? undefined : go(50);
       if (id === 73 && name === "Hủy") return go(17);
       if (id === 73 && name === "Áp dụng" && data.start && data.end) {
         const norm = (v: string) => v.split("/").reverse().join("");
@@ -1809,39 +1819,36 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       <option value="minh">Minh · Bảo trì</option>
       <option value="lan">Lan · Bảo trì</option>
     </select>;
-    if(kind==="requestReason") return <div className={css.requestReason}>{f.reqReason || "—"}</div>;
-    if(kind==="requests"){
-      const activeId = desk ? selected?.id : requesting ? undefined : f.reqId;
-      return <section className={css.requestList} aria-label="Danh sách yêu cầu">
-        <header><h2>Danh sách yêu cầu <span>({rows.length})</span></h2>
-          {profile?.role==="operator" && <button onClick={()=>void begin("request",station,
-            shared?.stopped.includes(station+"-01")?"02":"01")}>Tạo yêu cầu mới</button>}
-        </header>
-        <div>
-          {!rows.length && <p>Chưa có yêu cầu.</p>}
-          {rows.map(job=><button key={job.id} aria-pressed={activeId===job.id}
-            onClick={()=>void pickJob(job)}>
-            <strong>{job.id}</strong><span>Trạm {job.station} / Bơm {job.pump}</span>
-            <span>{job.actor}</span><span>{job.status}</span>
-          </button>)}
-        </div>
-      </section>;
-    }
-    if(kind==="requestEmpty") return <div className={css.requestEmpty}>
-      <h2>Chưa có yêu cầu</h2><p>Yêu cầu được gửi đến bạn sẽ xuất hiện tại đây.</p>
+    if(kind==="requests") return <RequestList rows={rows} lead={profile?.role==="lead"} view={view.current}
+      open={job=>void pickJob(job)} create={async()=>{
+        // Opening a blank form only changes focus. Sending is explicit on the detail page.
+        if(!await permit("selectWork",undefined,{id:"new",kind:"request"})) return;
+        const code=station==="04"?"03":station;
+        update({reqStation:code,reqPump:shared?.stopped.includes(code+"-01")?"02":"01","13Trưởng ca tiếp nhận":""});
+        go(13);
+      }}/>;
+    if(kind==="requestMissing") return <section>
+      <p>Yêu cầu không còn trong danh sách của bạn.</p>
+      <button onClick={()=>go(87)}>Danh sách xin quyền</button>
+    </section>;
+    if(kind==="requestHeading") return <RequestHeading job={currentRequest} back={()=>go(87)}/>;
+    if(kind==="requestDevice") return <div className={css.requestDevice}>
+      <label>Trạm<select value={data.deviceStation} disabled={sending}
+        onChange={e=>update({reqStation:e.target.value,reqPump:"01"})}>
+        {["01","02","03","04","05","06"].map(v=><option key={v} value={v} disabled={v==="04"}>Trạm {v}{v==="04"?" · Mất kết nối":""}</option>)}
+      </select></label>
+      <label>Thiết bị<select value={data.devicePump} disabled={sending}
+        onChange={e=>update({reqPump:e.target.value})}>
+        {["01","02"].map(v=><option key={v} value={v}>Bơm {v}</option>)}
+      </select></label>
     </div>;
-    if(kind==="decision" && selected) return <div className={css.decision}>
-      <h2>{id===54?"Đã từ chối":"Đã phê duyệt"}</h2>
-      <p>Trưởng ca · {f.reqApprover} · {clock(+f.reqDecision)} · {today(+f.reqDecision)}</p>
-      <p>Ý kiến · {f.reqComment || "Không có ý kiến"}</p>
-      <p>Trạng thái hiện tại · {selected.status}</p>
-      {f.reqCmd && <p>Lệnh PLC · {f.reqCmd}</p>}
-      <button onClick={()=>{
-        update({"16Hồ sơ":[selected.id,f.reqCmd].filter(Boolean).join("|"),"16Trạm":"","16Người thực hiện":"",
-          "16Từ ngày":today(+f.reqAt),"16Đến ngày":today()});
-        go(16);
-      }}>Xem nhật ký</button>
-    </div>;
+    if(kind==="requestInfo" && currentRequest) return <RequestInfo job={currentRequest} shared={shared}/>;
+    if(kind==="followRequest" && currentRequest) return <FollowRequest job={currentRequest} journal={()=>{
+      update({"16Hồ sơ":[currentRequest.id,f.reqCmd].filter(Boolean).join("|"),"16Trạm":"","16Người thực hiện":"",
+        "16Từ ngày":today(Number(f.reqAt)||shared?.started),"16Đến ngày":today()});
+      go(16);
+    }}/>;
+    if(kind==="followRequest" || kind==="requestInfo") return <p>Không tìm thấy thông tin yêu cầu.</p>;
     if(kind==="history") return <article><strong>Lịch sử tiếp nhận</strong>
       {[...Object.values<import("./records").AlarmEvent>(shared?.alarmEvents??{}),...(shared?.alarmHistory??[])].map(e=>{
         const ack=shared?.alarmEvents?.[e.station]?.id===e.id?shared?.ack[e.station]:undefined;
