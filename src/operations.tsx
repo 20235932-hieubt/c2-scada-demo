@@ -22,6 +22,7 @@ import { login, read, save, download, outcomes, type Values } from "./service";
 import { AlarmWorkspace, MonitorAlarms } from "./AlarmWorkspace";
 import css from "./App.module.css";
 type Popup = {
+  width?: number;
   x: number;
   y: number;
   options: string[];
@@ -1377,17 +1378,15 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         return update({ audio: data.audio ? "" : "on" });
       }
       if (tag === "roles" && profile) {
-        const options: Panel[] = [];
-        if (profile.role !== "manager") options.push("Công việc của tôi");
-        if (profile.role === "lead") options.push("Trưởng ca trực","Ghi nhận ngoại lệ");
-        return menu([...options, "Nhật ký thao tác", "Đăng xuất"], (v) => {
-          if (options.includes(v as Panel)) return openPanel(v as Panel);
-          if (v === "Đăng xuất") {
-            return void auth.signOut().catch(message);
-          }
-          update({ "16Hồ sơ": "" });
-          go(routes[v]);
+        const box = e.currentTarget.getBoundingClientRect();
+        setPopup({
+          x: Math.max(8, Math.min(innerWidth - 168, box.right - 160)),
+          y: Math.max(0, Math.min(innerHeight - 56, box.bottom + 4)),
+          width: 160,
+          options: ["Đăng xuất"],
+          pick: () => void auth.signOut().catch(message),
         });
+        return;
       }
       if (name === "Đăng nhập") return submit();
       if (!profile) return;
@@ -2026,7 +2025,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           />
         )}
         {popup && (
-          <div className={css.popup} style={{ left: popup.x, top: popup.y }}>
+          <div className={css.popup} style={{ left: popup.x, top: popup.y, width: popup.width }}>
             {popup.options.map((v) => (
               <button
                 key={v}

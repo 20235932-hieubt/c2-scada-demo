@@ -852,37 +852,32 @@ test("station 05 review preserves evidence and replies to the reporting operator
 
 const clickButton = async (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true }).last().click();
-async function menuAction(p: Page, label: string) {
-  if (
-    ![
-      "Đổi người xử lý",
-      "Nhận việc",
-      "Chuyển cấp",
-    ].includes(label)
-  )
-    await p
-      .getByRole("button", { name: /^(Thành|Hà).*Trưởng ca/ })
-      .first()
-      .click();
-  await clickButton(p, label);
-  await expect(p.getByRole("dialog", { name: label })).toBeVisible();
+async function setupLeadAction(p: Page, action: string, fields: Record<string, string>, recipient = "") {
+  const response = await p.request.post("/api/action", {
+    headers: { "X-C2": "1" }, data: { action, fields, recipient },
+  });
+  expect(response.status()).toBe(200);
 }
+
+test("the account menu only offers sign out", async ({page}) => {
+  await sign(page, "thanh");
+  await page.getByRole("button", {name: /Thành.*Trưởng ca/}).first().click();
+  const menu = page.getByRole("button", {name:"Đăng xuất", exact:true}).locator("..");
+  await expect(menu.getByRole("button")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await page.getByRole("button", {name: /Thành.*Trưởng ca/}).first().click();
+  await clickButton(page, "Đăng xuất");
+  await expect(page).toHaveURL(/25$/);
+});
+
 test("additional report evidence and comparison appear in the same CSV", async ({
   page,
   browser,
 }) => {
   await sign(page, "thanh");
   await page.goto("/#/5");
-  await menuAction(page, "Ghi nhận ngoại lệ");
-  await page
-    .getByRole("combobox", { name: "Trạm", exact: true })
-    .selectOption("05");
-  await page
-    .getByRole("combobox", { name: "Loại ngoại lệ" })
-    .selectOption("Lỗi thao tác");
-  await page.getByLabel("Bằng chứng hoặc mã biên bản").fill("BB-502");
-  await clickButton(page, "Lưu ngoại lệ");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await setupLeadAction(page, "quality", { station: "05", category: "Lỗi thao tác", note: "BB-502" });
   const manager = await browser.newPage();
   try {
     await sign(manager, "dung");
@@ -933,17 +928,14 @@ test("additional supervisor accepts the shift and assigns a job without changing
 }) => {
   await sign(page, "thanh");
   await page.goto("/#/5");
-  await menuAction(page, "Trưởng ca trực");
-  await clickButton(page, "Giao trực cho Hà");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const revision = (await (await page.request.get("/api/session")).json()).inbox.shared.duty.revision;
+  await setupLeadAction(page, "offerDuty", { dutyRevision: String(revision) }, "ha");
   const ha = await browser.newPage(),
     van = await browser.newPage();
   try {
     await sign(ha, "ha");
     await ha.goto("/#/5");
-    await menuAction(ha, "Trưởng ca trực");
-    await clickButton(ha, "Xác nhận nhận trực");
-    await expect(ha.getByRole("dialog")).toHaveCount(0);
+    await setupLeadAction(ha, "acceptDuty", { dutyRevision: String(revision + 1) });
     await sign(van, "van");
     await van.goto("/#/78");
     await expect(van.getByText(/Hà.*Trưởng ca/)).toBeVisible();
@@ -952,16 +944,14 @@ test("additional supervisor accepts the shift and assigns a job without changing
     await expect(van).toHaveURL(/76$/);
     const id = (await (await van.request.get("/api/session")).json()).inbox
       .shared.active;
-    await menuAction(ha, "Công việc của tôi");
-    await ha
-      .getByRole("dialog")
-      .getByRole("button", { name: new RegExp(id) })
-      .click();
+    await ha.locator('[data-layer="→17 | Sự cố"]').click();
+    await ha.locator('[data-layer="ticket:' + id + '"]').click();
     await expect(ha).toHaveURL(/17$/);
     await ha.getByLabel("Người trực tiếp xử lý").selectOption("minh");
     await clickButton(ha, "Tiếp nhận và phân công");
     await expect(ha).toHaveURL(/19$/);
-    await menuAction(ha, "Đổi người xử lý");
+    await clickButton(ha, "Đổi người xử lý");
+    await expect(ha.getByRole("dialog", {name:"Đổi người xử lý"})).toBeVisible();
     await ha.getByLabel("Người xử lý mới").selectOption("lan");
     await ha.getByLabel("Lý do thay đổi").fill("Đổi ca");
     await clickButton(ha, "Xác nhận đổi người");
