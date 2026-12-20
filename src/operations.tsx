@@ -1812,6 +1812,26 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       onChange={e=>update({["signal:"+station]:e.target.value})}>
       {["Áp suất Bơm 01","Áp suất Bơm 02","Áp suất đường xả chung","Lưu lượng","Mực nước"].map(v=><option key={v}>{v}</option>)}
     </select>;
+    if(kind==="caseControls") {
+      if (!w?.canSupervise || !ticket || ticket.status==="Đã xử lý" || blocked) return null;
+      return <div role="group" aria-label="Điều phối sự cố" className={css.caseControls}>
+        <button type="button" disabled={!ticket.assignee}
+          title={!ticket.assignee ? "Chỉ đổi người sau khi phân công" : undefined}
+          onClick={()=>openPanel("Đổi người xử lý")}>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="8" cy="7" r="3.25"/>
+            <path d="M2 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 3 1M15 8h7l-2.5-2.5M22 16h-7l2.5 2.5"/>
+          </svg>
+          Đổi người xử lý
+        </button>
+        <button type="button" onClick={()=>openPanel("Chuyển cấp")}>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="m5 11 7-7 7 7M5 19l7-7 7 7"/>
+          </svg>
+          Chuyển cấp
+        </button>
+      </div>;
+    }
     if(kind==="assignee") return <select aria-label="Người trực tiếp xử lý" value={data.assignee}
       onChange={e=>update({["assignee:"+shared?.active]:e.target.value})}>
       <option value="">Chọn người xử lý</option>

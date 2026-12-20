@@ -756,3 +756,30 @@ test("request workspace keeps notes and approvals attached to the chosen row", (
   expect(a.inbox(other).request).toBe("waiting");
   expect(a.inbox(other).jobs.some(j=>j.id===request)).toBe(false);
 });
+
+test("incident toolbar stays with the assignee without touching fields or the footer",async()=>{
+  const {load,flatten}=await import("../src/model");
+  const {project}=await import("../src/project");
+  const shared=new Ledger("").inbox(lead).shared;
+  const ticket=shared.tickets[0];
+  shared.active=ticket.id;
+  for (const id of [17,74,19,75,76]) {
+    const source=await load(id);
+    ticket.status=[17,74].includes(id)?"Chờ tiếp nhận":"Đang xử lý";
+    const render=(supervise:string,caseBlocked="")=>flatten(project(source,id,{supervise,caseBlocked,verify:"yes"},shared));
+    const fields=render("yes").find(n=>n.name==="Chi tiết hồ sơ")!.items!;
+    const actions=fields.find(n=>n.name==="live:caseControls")!;
+    expect(actions.x+actions.w).toBe(1080);
+    expect(fields.filter(n=>n!==actions && n.x<actions.x+actions.w && n.x+n.w>actions.x
+      && n.y<actions.y+actions.h && n.y+n.h>actions.y)).toHaveLength(0);
+    for(const field of fields) expect(field.y+field.h).toBeLessThanOrEqual(790);
+    if(id===75) {
+      expect(fields.find(n=>n.name==="Xác nhận hoàn thành")?.y).toBe(690);
+      expect(fields.find(n=>n.name==="Đối soát PLC mô phỏng")?.y).toBe(690);
+    }
+    expect(render("").some(n=>n.name==="live:caseControls")).toBe(false);
+    expect(render("yes","Trống").some(n=>n.name==="live:caseControls")).toBe(false);
+    ticket.status="Đã xử lý";
+    expect(render("yes").some(n=>n.name==="live:caseControls")).toBe(false);
+  }
+});

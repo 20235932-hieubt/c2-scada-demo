@@ -969,7 +969,6 @@ export function project(
 
       if (chosen.status !== "Đã xử lý") {
         if (d.take) actions.push("Nhận việc");
-        if (d.supervise) actions.push("Chuyển cấp", "Đổi người xử lý");
       }
     }
 
@@ -982,10 +981,7 @@ export function project(
         h: 36,
         text: value,
         style: 130,
-        name:
-          value === "Đổi người xử lý" && !chosen?.assignee
-            ? "caseDisabled"
-            : "caseAction:" + value,
+        name: "caseAction:" + value,
       }),
     );
     if (id === 8) {
@@ -1153,6 +1149,16 @@ export function project(
         if([17,74].includes(id)){
           c.items=c.items.filter(z=>z.y<350 || z.y>=680);
           c.items.push({x:32,y:360,w:1048,h:66,name:"live:assignee",style:0});
+        }
+        if (d.supervise && chosen && chosen.status !== "Đã xử lý" && [17,74,19,75,76].includes(id)) {
+          const intake = id === 17 || id === 74;
+          // Keep the supervisor controls with the assignee and leave the footer fixed.
+          if (!intake) {
+            for (const field of c.items) {
+              if (field.y >= 266 && field.y < 680) field.y += 60;
+            }
+          }
+          c.items.push({name:"live:caseControls",x:554,y:intake?290:253,w:526,h:54,style:0});
         }
         if(chosen && [17,74,19,75,76,20,77].includes(id) && chosen.occurredAt){
           const when=chosen.occurredAt;
