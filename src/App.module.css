@@ -639,3 +639,18 @@
   z-index: 1;
   overflow: hidden;
 }
+
+.stage[data-dark="yes"] .journalPopup {
+  border-color: var(--ca8adb1);
+  box-shadow: 0 8px 24px #0006;
+}
+.stage[data-dark="yes"] .journalPopup button:not([aria-pressed="true"]) {
+  color: var(--c242729);
+}
+.stage[data-dark="yes"] [data-layer="→16 | Xóa bộ lọc"] {
+  background-color: var(--c2-info-bg) !important;
+  box-shadow: inset 0 0 0 1px var(--ca8adb1);
+}
+.stage[data-dark="yes"] [data-layer="→16 | Xóa bộ lọc"] > .copy {
+  color: var(--c2-info) !important;
+}

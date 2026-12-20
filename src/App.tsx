@@ -34,6 +34,13 @@ const panelStyles = styles.map((raw) => {
   return style;
 });
 type Operations = ReturnType<typeof useOperations>;
+function journalInk(result: string) {
+  if (/từ chối|quá (hạn|thời gian)|thất bại|chưa xác minh/i.test(result)) return "var(--c2-error)";
+  if (/\bchờ\s|^chờ$|^chưa (nhận|phân công)/i.test(result)) return "var(--c2-wait)";
+  if (/^đang |^đã phân công/i.test(result)) return "var(--c2-info)";
+  if (/^đã (xử lý|nhận|duyệt|xác nhận|khắc phục|hoàn thành|phản hồi|đối soát)/i.test(result)) return "var(--c2-ok)";
+  return "var(--c242729)";
+}
 // Decorate the projected layers only. Workflow state stays in project and operations.
 function feedback(node: Item, parent: Item) {
   const name = node.name ?? "";
@@ -126,6 +133,9 @@ function Layer({
       style.boxShadow = "inset 0 0 0 1px var(--ca8adb1)";
     }
   }
+  // Journal rows inherit a success color from the first exported sample.
+  if (parent.name?.startsWith("Sự kiện ") && node === parent.items?.[5])
+    style.color = journalInk(node.text ?? "");
   const props = ops.bind(node, parent);
   if (props.hidden) return null;
   if (node.name?.startsWith("live:"))
