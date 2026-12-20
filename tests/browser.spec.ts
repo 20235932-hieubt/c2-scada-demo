@@ -337,15 +337,17 @@ test("separate operator and lead sessions", async ({ page, browser }) => {
     await expect(page.getByRole("status")).toContainText("Đã gửi");
     expect(await action(page, "approve")).toBe(403);
     await lead.goto("/#/87");
-    const list = lead.getByRole("article", {name:"Danh sách yêu cầu"});
-    const details = lead.getByRole("article", {name:"Chi tiết yêu cầu"});
+    const list = lead.getByRole("region", {name:"Danh sách yêu cầu"});
+    const details = lead.locator('[data-layer="Thông tin yêu cầu"]');
+    await expect(details.getByRole("region",{name:"Danh sách yêu cầu"})).toBeVisible();
+    await expect(lead.locator('[data-layer^="Tiến trình /"]')).toBeVisible();
     await list.getByRole("button", {name:/Chờ duyệt/}).first().click();
     await expect(details).toContainText("Cần kiểm tra tại trạm");
     await expect(lead).toHaveURL(/87$/);
-    await details.getByRole("button", { name: "Từ chối", exact: true }).click();
-    await expect(lead.getByRole("status")).toContainText("Nhập lý do");
-    await details.getByRole("button", { name: "Phê duyệt", exact: true }).click();
-    await expect(details).toContainText("Đã duyệt");
+    await lead.getByRole("button", { name: "Từ chối", exact: true }).click();
+    await expect(lead.getByRole("status")).toContainText("Nhập ý kiến");
+    await lead.getByRole("button", { name: "Phê duyệt", exact: true }).click();
+    await expect(lead.getByRole("heading",{name:"Đã phê duyệt"})).toBeVisible();
     await expect(lead).toHaveURL(/87$/);
     await expect(
       lead.getByRole("button", { name: /Thành.*Trưởng ca/ }),
@@ -1043,7 +1045,7 @@ test("requests tab and four log filters are accessible in place", async ({ page 
   await sign(page, "cuong");
   await page.goto("/#/1");
   await page.locator('[data-layer="→13 | Xin quyền"]').click();
-  await expect(page.getByRole("heading",{name:"Xin quyền"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:/Danh sách yêu cầu/})).toBeVisible();
   await expect(page.getByRole("button",{name:"Tạo yêu cầu mới"})).toBeVisible();
   await page.locator('[data-layer="→16 | Nhật ký"]').click();
   await expect(page.locator('[data-layer="Trạm"]')).toBeVisible();

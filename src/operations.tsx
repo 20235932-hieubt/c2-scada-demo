@@ -31,14 +31,32 @@ type Binding = {
 };
 const editable =
   /^(Lý do dừng|Ý kiến trưởng ca|Mô tả|Nội dung cập nhật|Ghi chú bàn giao|Kết luận$|Lý do nghi nhiễu|Bằng chứng  |Kết luận kiểm tra|Phản hồi  )/;
-export function useOperations(id: number, scene?: Item, navigating = false) {
+export function useOperations(route: number, source?: Item, navigating = false, templates?:Record<number,Item>) {
   const navigate = useScreenNavigation();
   const { display } = useContext(Screen);
   const auth = useContext(Auth)!;
   const profile = auth.profile;
   const user = profile?.user || "guest";
-  const w = auth.inbox;
   const [draft, setData] = useState(() => read(user));
+  const inbox = auth.inbox;
+  const requests = (inbox?.jobs??[]).filter(j=>j.kind==="request");
+  const decisions = inbox?.shared?.decisions??[];
+  const rows = [...requests,...decisions];
+  const desk = route===87 && !!templates;
+  const selected = desk ? rows.find(j=>j.id===draft.selectedRequest)
+    ?? requests.find(j=>j.id===inbox?.fields.reqId) ?? rows[0] : undefined;
+  const id = selected?.target ?? (desk && profile?.role==="operator" ? 13 : route);
+  const scene = templates?.[id] ?? source;
+  const archived = !!selected && decisions.includes(selected);
+  // Never mix timestamps, PLC IDs or notes from two different requests.
+  const w: typeof inbox = desk && inbox ? {
+    ...inbox,
+    fields:{
+      ...Object.fromEntries(Object.entries(inbox.fields).filter(([k])=>!k.startsWith("req"))),
+      ...selected?.requestFields,
+    },
+    request: !selected?"none":[13,14].includes(id)?"waiting":id===15?"approved":id===54?"rejected":"confirmed",
+  } : inbox;
   const locked =
     !!w &&
     ((id === 13 && w.request === "waiting") ||
@@ -119,7 +137,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
   const starting = id === 85 || id === 86;
   const deviceStation =
     id === 86
-      ? shared?.restart?.station
+      ? selected?.station ?? shared?.restart?.station
       : starting
         ? draft.startStation
         : requesting
@@ -127,7 +145,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
           : f.reqStation;
   const devicePump =
     id === 86
-      ? shared?.restart?.pump
+      ? selected?.pump ?? shared?.restart?.pump
       : starting
         ? draft.startPump
         : requesting
@@ -144,7 +162,8 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
     "9Trạm": "Trạm 03",
     ...draft,
     assignee: draft["assignee:" + shared?.active] || "",
-    actor: id === 86 ? shared?.restart?.by || "" : profile?.name || "",
+    actor: id === 86 ? selected?.actor || shared?.restart?.by || "" : profile?.name || "",
+    requestCommand: f.reqCmd || "",
     shiftStatus: w?.shift || "",
     repair: f.revProposal === "repair" ? "yes" : "",
     verify: w?.canSupervise && ticket?.command && !ticket.readback ? "yes" : "",
@@ -153,6 +172,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
     devicePump: devicePump || "01",
     reviewCount: String(shared?.openReviews?.length || 0),
     activeReview: f.revId || "",
+    archivedRequest: archived ? "yes" : "",
     activeRequest: f.reqId || "",
     supervise: w?.canSupervise ? "yes" : "",
     take: ticket && ticket.assignee === user && !ticket.takenBy ? "yes" : "",
@@ -176,12 +196,11 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
       : "Điều chỉnh bộ lọc để xem chi tiết hồ sơ.";
   const reportScope = scope(data);
   const jobs = w?.jobs || [];
-  const [comments, setComments] = useState<Record<string,string>>({});
-  const [processing, setProcessing] = useState(false);
-  const pickJob = async (job: import("./records").Job, resolveTimeout = false) => {
-    if (job.kind === "request" && !resolveTimeout) {
+  const pickJob = async (job: import("./records").Job) => {
+    if (job.kind === "request") {
+      if (busy.current) return;
       update({selectedRequest:job.id});
-      go(87);
+      if (!desk) go(87);
       return;
     }
     if (await permit("selectWork", undefined, { id: job.id })) go(job.target);
@@ -322,6 +341,10 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
     busy.current = true;
     if (action === "request") setSending(true);
     try {
+      if (selected && ["approve","reject","confirm","verify"].includes(action)) {
+        if (archived) return false;
+        await auth.authorize("selectWork",undefined,{id:selected.id});
+      }
       await auth.authorize(action, recipient, {
         ticket: shared?.active || "",
         revision: String(
@@ -479,7 +502,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
     )
       navigate("/75");
     priorCase.current = { id: shared?.active, status: w?.incident };
-    if (display !== "monitor" && id === 13 && w?.request === "approved")
+    if (!desk && display !== "monitor" && id === 13 && w?.request === "approved")
       navigate("/15");
     if (
       display !== "monitor" &&
@@ -500,7 +523,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
     const response = shared?.response;
     if (
       display !== "monitor" &&
-      id === 50 &&
+      !desk && id === 50 &&
       response &&
       response !== "idle" &&
       response !== "pending"
@@ -515,6 +538,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
     display,
     id,
     shared?.response,
+    desk,
     f.reqType,
     f.revMore,
     navigate,
@@ -1690,6 +1714,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
             comment: readField("Ý kiến trưởng ca"),
           })
         ) {
+          update({selectedRequest:f.reqId});
           notify(tag === "15" ? "Đã phê duyệt." : "Đã từ chối.");
           go(87);
         }
@@ -1729,7 +1754,7 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
         return;
       }
       if (tag === "34" && !(await permit("confirm"))) return;
-      if (tag === "34") return go(50);
+      if (tag === "34") return desk ? update({selectedRequest:f.reqId}) : go(50);
       if (id === 73 && name === "Hủy") return go(17);
       if (id === 73 && name === "Áp dụng" && data.start && data.end) {
         const norm = (v: string) => v.split("/").reverse().join("");
@@ -1784,75 +1809,39 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
       <option value="minh">Minh · Bảo trì</option>
       <option value="lan">Lan · Bảo trì</option>
     </select>;
+    if(kind==="requestReason") return <div className={css.requestReason}>{f.reqReason || "—"}</div>;
     if(kind==="requests"){
-      const lead = profile?.role==="lead";
-      const pending=jobs.filter(j=>j.kind==="request");
-      const decisions=shared?.decisions??[];
-      const rows=[...pending,...decisions];
-      const selected=rows.find(j=>j.id===data.selectedRequest)??rows[0];
-      const history=shared?.logs??[];
-      const event=history.find(l=>l.ref===selected?.id && l.action===titles.request);
-      const decision=history.find(l=>l.ref===selected?.id && (l.action===titles.approve||l.action===titles.reject));
-      const command=history.find(l=>l.action===titles.confirm && l.detail.startsWith(selected?.id+" ·"));
-      const comment=selected ? comments[selected.id]??"" : "";
-      const decide=async (action:"approve"|"reject"|"confirm")=>{
-        if(!selected || processing || busy.current) return;
-        if(action==="reject" && !comment.trim()) return notify("Nhập lý do từ chối trong ô ý kiến.");
-        setProcessing(true);
-        try {
-          if(!(await permit("selectWork",undefined,{id:selected.id}))) return;
-          if(await permit(action,undefined,{request:selected.id,comment:comment.trim()})){
-            update({selectedRequest:selected.id});
-            setComments(prev=>({...prev,[selected.id]:""}));
-            notify(action==="confirm"?"Đã gửi lệnh. Đang chờ PLC.":action==="approve"?"Đã phê duyệt.":"Đã từ chối.");
-          }
-        } finally { setProcessing(false); }
-      };
-      const list=(items:typeof rows)=>items.map(j=><button key={j.id} aria-pressed={selected?.id===j.id}
-        disabled={processing} onClick={()=>update({selectedRequest:j.id})}>
-        <strong>{j.id} · Trạm {j.station} / Bơm {j.pump}</strong>
-        <span>{j.actor} · {j.status}</span>
-      </button>);
-      return <section className={css.requestDesk}>
-        <header><h1>Xin quyền</h1>{!lead && <button disabled={processing} onClick={()=>void begin("request",station,
-          shared?.stopped.includes(station+"-01")?"02":"01")}>Tạo yêu cầu mới</button>}</header>
-        <article key={selected?.id??"empty"} aria-label="Chi tiết yêu cầu" aria-live="polite">
-          {selected?<>
-            <div className={css.requestTitle}><h2>{selected.id}</h2><span>{selected.status}</span></div>
-            <h1>Trạm {selected.station} / Bơm {selected.pump}</h1>
-            <p>Người gửi · {selected.actor}{event && " · "+clock(event.at)+" · "+today(event.at)}</p>
-            <div className={css.requestNote}><strong>Nội dung yêu cầu</strong>
-              <p>{event?.detail || (selected.target===86?"Bật lại bơm":"Yêu cầu dừng bơm")}</p>
-            </div>
-            {decision && <p>{decision.actor} · {decision.result} · {clock(decision.at)}{decision.detail && " — "+decision.detail}</p>}
-            {lead && selected.target===14 && <label>Ý kiến trưởng ca
-              <textarea value={comment} disabled={processing} placeholder="Nhập ý kiến hoặc lý do từ chối"
-                onChange={e=>setComments({...comments,[selected.id]:e.target.value})}/>
-            </label>}
-            {!lead && selected.target===13 && <p>Đang chờ trưởng ca phê duyệt.</p>}
-            {!lead && selected.target===15 && <p>Kiểm tra đúng trạm và bơm trước khi xác nhận dừng.</p>}
-            <div className={css.requestActions}>
-              {lead && selected.target===14 && <>
-                <button disabled={processing} onClick={()=>void decide("approve")}>Phê duyệt</button>
-                <button disabled={processing} data-reject onClick={()=>void decide("reject")}>Từ chối</button>
-              </>}
-              {!lead && selected.target===15 && <button disabled={processing} onClick={()=>void decide("confirm")}>Xác nhận dừng Bơm {selected.pump}</button>}
-              {!lead && selected.target===53 && selected.status==="Chưa xác minh" &&
-                <button disabled={processing} onClick={()=>void pickJob(selected,true)}>Đối soát PLC</button>}
-              {!lead && [51,52,53,86].includes(selected.target) &&
-                <button disabled={processing} onClick={()=>go(stationRoute(selected.station,shared))}>Mở trạm</button>}
-              {(decisions.includes(selected)||[51,52,53,54,86].includes(selected.target)) && <button disabled={processing} onClick={()=>{
-                update({"16Hồ sơ":[selected.id,command?.ref].filter(Boolean).join("|"),"16Trạm":"","16Người thực hiện":"","16Từ ngày":today(event?.at??shared?.started),"16Đến ngày":today()});
-                go(16);
-              }}>Xem nhật ký</button>}
-            </div>
-          </>:<p>Chưa có yêu cầu để hiển thị.</p>}
-        </article>
-        <article aria-label="Danh sách yêu cầu"><h2>{lead?"Chờ phê duyệt":"Yêu cầu của tôi"} · {pending.length}</h2>
-          {pending.length?list(pending):<p>{lead?"Không còn yêu cầu chờ duyệt.":"Chưa có yêu cầu. Chọn Tạo yêu cầu mới để bắt đầu."}</p>}
-          {lead && <><h2>Đã xem xét · {decisions.length}</h2>{list(decisions)}</>}</article>
+      const activeId = desk ? selected?.id : requesting ? undefined : f.reqId;
+      return <section className={css.requestList} aria-label="Danh sách yêu cầu">
+        <header><h2>Danh sách yêu cầu <span>({rows.length})</span></h2>
+          {profile?.role==="operator" && <button onClick={()=>void begin("request",station,
+            shared?.stopped.includes(station+"-01")?"02":"01")}>Tạo yêu cầu mới</button>}
+        </header>
+        <div>
+          {!rows.length && <p>Chưa có yêu cầu.</p>}
+          {rows.map(job=><button key={job.id} aria-pressed={activeId===job.id}
+            onClick={()=>void pickJob(job)}>
+            <strong>{job.id}</strong><span>Trạm {job.station} / Bơm {job.pump}</span>
+            <span>{job.actor}</span><span>{job.status}</span>
+          </button>)}
+        </div>
       </section>;
     }
+    if(kind==="requestEmpty") return <div className={css.requestEmpty}>
+      <h2>Chưa có yêu cầu</h2><p>Yêu cầu được gửi đến bạn sẽ xuất hiện tại đây.</p>
+    </div>;
+    if(kind==="decision" && selected) return <div className={css.decision}>
+      <h2>{id===54?"Đã từ chối":"Đã phê duyệt"}</h2>
+      <p>Trưởng ca · {f.reqApprover} · {clock(+f.reqDecision)} · {today(+f.reqDecision)}</p>
+      <p>Ý kiến · {f.reqComment || "Không có ý kiến"}</p>
+      <p>Trạng thái hiện tại · {selected.status}</p>
+      {f.reqCmd && <p>Lệnh PLC · {f.reqCmd}</p>}
+      <button onClick={()=>{
+        update({"16Hồ sơ":[selected.id,f.reqCmd].filter(Boolean).join("|"),"16Trạm":"","16Người thực hiện":"",
+          "16Từ ngày":today(+f.reqAt),"16Đến ngày":today()});
+        go(16);
+      }}>Xem nhật ký</button>
+    </div>;
     if(kind==="history") return <article><strong>Lịch sử tiếp nhận</strong>
       {[...Object.values<import("./records").AlarmEvent>(shared?.alarmEvents??{}),...(shared?.alarmHistory??[])].map(e=>{
         const ack=shared?.alarmEvents?.[e.station]?.id===e.id?shared?.ack[e.station]:undefined;
@@ -1878,6 +1867,8 @@ export function useOperations(id: number, scene?: Item, navigating = false) {
   }
   return {
     renderLive,
+    source: scene,
+    viewId: id,
     data,
     shared,
     overview: auth.overview,

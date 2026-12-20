@@ -671,3 +671,40 @@ test("one random alarm per shared demo interval, capped at five without creating
   expect(count()).toBe(5);
   expect(l.data.tickets).toHaveLength(tickets);
 });
+
+test("request workspace embeds the list without moving the progress bar or action panel", async ()=>{
+  const {load,flatten}=await import("../src/model");
+  const {project}=await import("../src/project");
+  const shared=new Ledger("").inbox(owner).shared;
+  for (const id of [13,14,15,50,51,52,53,54,86,87]) {
+    const template=await load(id===87?13:id);
+    const nodes=flatten(project(template,id,{deviceStation:"03",devicePump:"01"},shared));
+    const list=nodes.filter(n=>n.name==="live:requests");
+    expect(list).toHaveLength(1);
+    const left=nodes.find(n=>n.items?.includes(list[0]))!;
+    expect(left.x).toBe(40);
+    expect(list[0].y+list[0].h).toBeLessThanOrEqual(left.h);
+    expect(left.items!.every(n=>n===list[0]||n.y+n.h<=list[0].y)).toBe(true);
+    if(id===87||id===86) continue;
+    const right=nodes.find(n=>n.x===774 && n.w===1106);
+    expect(right?.y).toBe(296);
+    expect(nodes.find(n=>n.name?.startsWith("Tiến trình /"))?.y).toBe(154);
+    expect(nodes.some(n=>n.text?.includes("REQ-098"))).toBe(false);
+  }
+});
+
+test("request workspace keeps notes and approvals attached to the chosen row", ()=>{
+  const a=new Ledger("");
+  expect(a.apply(owner,"request","thanh",{station:"03",pump:"02",reason:"Tiếng rung"})).toBeUndefined();
+  const request=a.inbox(owner).fields.reqId;
+  expect(a.apply(other,"request","thanh",{station:"06",pump:"01",reason:"Kiểm tra động cơ"})).toBeUndefined();
+  const otherId=a.inbox(other).fields.reqId;
+  const list=a.inbox(lead).jobs;
+  expect(list.find(j=>j.id===request)?.requestFields?.reqReason).toBe("Tiếng rung");
+  expect(list.find(j=>j.id===otherId)?.requestFields?.reqReason).toBe("Kiểm tra động cơ");
+  expect(a.apply(lead,"selectWork","",{id:request})).toBeUndefined();
+  expect(a.apply(lead,"approve","",{request})).toBeUndefined();
+  expect(a.inbox(lead).shared.decisions?.[0].id).toBe(request);
+  expect(a.inbox(other).request).toBe("waiting");
+  expect(a.inbox(other).jobs.some(j=>j.id===request)).toBe(false);
+});

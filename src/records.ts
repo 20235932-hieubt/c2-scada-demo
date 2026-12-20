@@ -55,6 +55,7 @@ export type Ticket = {
 export type ResponseState =
   "idle" | "pending" | "confirmed" | "rejected" | "timeout";
 export type Job = {
+  requestFields?: Record<string, string>;
   id: string;
   kind: "request" | "review";
   station: string;
