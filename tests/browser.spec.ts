@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
-import { landing, visible } from "../src/workflow";
+import { workflowFallback, visible, incidentView } from "../src/workflow";
 import type { Page } from "@playwright/test";
 async function sign(page: Page, user: string) {
   if (page.url().startsWith("http")) {
@@ -16,6 +16,10 @@ async function sign(page: Page, user: string) {
     data: { user, password: "demo" },
   });
   expect(res.status()).toBe(200);
+  // Establish the authenticated workspace before navigating to a workflow under test.
+  await page.goto("/");
+  await expect(page).toHaveURL(/#\/1$/);
+  await expect(page.locator("main")).toHaveAttribute("data-screen", /^01/);
 }
 async function action(page: Page, action: string, recipient?: string) {
   return (
@@ -115,7 +119,8 @@ for (const [id, steps] of Object.entries({
       await page.getByLabel("Tài khoản").fill("dung");
       await page.getByLabel("Mật khẩu").fill("demo");
       await page.getByLabel("Mật khẩu").press("Enter");
-      await expect(board).toHaveAttribute("data-screen", /^26/);
+      await expect(board).toHaveAttribute("data-screen", /^01/);
+      await expect(panel).toHaveAttribute("data-screen", /^01/);
       await expect(
         page.getByRole("button", { name: /Dung.*Quản lý/ }),
       ).toBeVisible();
@@ -188,7 +193,7 @@ test("all screens", async ({ page }) => {
     const session = await (await page.request.get("/api/session")).json();
     const expected =
       session && !visible(session.role, session.inbox, id)
-        ? landing(session.role, session.inbox)
+        ? workflowFallback(session.role, session.inbox)
         : id;
     const model = JSON.parse(
       readFileSync("src/design/" + expected + ".json", "utf8"),
@@ -251,6 +256,10 @@ test("approval rejection requires a comment", async ({ page }) => {
   expect(await action(page, "request")).toBe(200);
   await sign(page, "thanh");
   await page.goto("/#/14");
+  await expect(page.locator("main")).toHaveAttribute("data-screen", /^14/);
+  await page.reload();
+  await expect(page).toHaveURL(/#\/1$/);
+  await page.goto("/#/14");
   const reject = page.locator('[data-layer^="→33"]');
   await reject.click();
   await expect(page.getByRole("status")).toBeVisible();
@@ -292,8 +301,11 @@ test("login required, recovery, refresh and logout", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("không đúng");
   await page.getByLabel("Mật khẩu").fill("demo");
   await page.getByLabel("Mật khẩu").press("Enter");
-  await expect(page).toHaveURL(/26$/);
+  await expect(page).toHaveURL(/#\/1$/);
+  await page.goto("/#/26");
+  await expect(page.locator("main")).toHaveAttribute("data-screen", /^26/);
   await page.reload();
+  await expect(page).toHaveURL(/#\/1$/);
   await page.getByRole("button", { name: /Dung.*Quản lý/ }).click();
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL(/25$/);
@@ -302,20 +314,9 @@ test("login required, recovery, refresh and logout", async ({ page }) => {
   await expect(page).toHaveURL(/25$/);
 });
 test("nine accounts and five roles", async ({ page }) => {
-  for (const [user, id] of Object.entries({
-    cuong: 1,
-    an: 1,
-    van: 1,
-    thanh: 20,
-    ha: 20,
-    bao: 1,
-    minh: 77,
-    lan: 1,
-    dung: 26,
-  })) {
-    await sign(page, user);
-    await page.goto("/");
-    await expect(page).toHaveURL(new RegExp("/" + id + "$"));
+  for (const user of ["cuong","an","van","thanh","ha","bao","minh","lan","dung"]) {
+    await sign(page,user);
+    await expect(page.locator('[data-layer="→2 | Trạm bơm"]')).toBeVisible();
   }
   await sign(page, "minh");
   await page.goto("/#/26");
@@ -359,6 +360,8 @@ test("separate operator and lead sessions", async ({ page, browser }) => {
     expect(await action(other, "confirm")).toBe(409);
     await expect(page).toHaveURL(/\/15$/);
     await page.reload();
+    await expect(page).toHaveURL(/#\/1$/);
+    await page.goto("/#/15");
     await page.getByRole("button", { name: "Xác nhận dừng Bơm 01" }).click();
     await expect(page).toHaveURL(/51$/);
     await page
@@ -553,7 +556,7 @@ test("login in another tab never substitutes identity", async ({
   await second.getByLabel("Tài khoản").fill("dung");
   await second.getByLabel("Mật khẩu").fill("demo");
   await second.getByLabel("Mật khẩu").press("Enter");
-  await expect(second).toHaveURL(/26$/);
+  await expect(second).toHaveURL(/#\/1$/);
   await page.bringToFront();
   await page.reload();
   await expect(page).toHaveURL(/25$/);
@@ -607,6 +610,8 @@ test("conclusion is available in another manager session and exported", async ({
   await expect(page.getByRole("status")).toContainText("Đã lưu");
   await page.evaluate(() => localStorage.removeItem("c2.dung"));
   await page.reload();
+  await expect(page).toHaveURL(/#\/1$/);
+  await page.goto("/#/26");
   await expect(page.getByLabel("Kết luận", { exact: true })).toHaveValue(
     "Đối chiếu cảm biến mức",
   );
@@ -629,7 +634,7 @@ test("switch between filtered incidents without changing the selected case of an
     const initialOther = (
       await (await other.request.get("/api/session")).json()
     ).inbox.shared.active;
-    await page.goto("/#/" + landing("lead", inbox.inbox));
+    await page.goto("/#/" + incidentView("lead", inbox.inbox));
     await page.locator('[data-layer="Lọc / Trạng thái"]').click();
     await page
       .getByRole("button", { name: "Tất cả", exact: true })
@@ -644,6 +649,8 @@ test("switch between filtered incidents without changing the selected case of an
         .active,
     ).toBe(initialOther);
     await page.reload();
+    await expect(page).toHaveURL(/#\/1$/);
+    await page.goto("/#/"+incidentView("lead",(await (await page.request.get("/api/session")).json()).inbox));
     await expect(page.locator('[data-layer="Chi tiết hồ sơ"]')).toContainText(
       "INC-102",
     );
@@ -980,7 +987,7 @@ test("empty filter closes the selected case and prevents stale assignment", asyn
   await sign(page, "thanh");
   const inbox = async () =>
     (await (await page.request.get("/api/session")).json()).inbox;
-  await page.goto("/#/" + landing("lead", await inbox()));
+  await page.goto("/#/" + incidentView("lead", await inbox()));
   await page.locator('[data-layer="Lọc / Trạng thái"]').click();
   await page
     .getByRole("button", { name: "Tất cả", exact: true })
@@ -999,6 +1006,8 @@ test("empty filter closes the selected case and prevents stale assignment", asyn
   await expect(panel.getByRole("button")).toHaveCount(0);
   await page.keyboard.press("Enter");
   await page.reload();
+  await expect(page).toHaveURL(/#\/1$/);
+  await page.goto("/#/"+incidentView("lead",await inbox()));
   await expect(panel).toContainText("Điều chỉnh bộ lọc");
   expect((await inbox()).shared.tickets).toEqual(original);
   await page.getByRole("button", { name: "Xóa bộ lọc", exact: true }).click();
@@ -1010,7 +1019,9 @@ test("theme changes both ways without leaving the guide", async ({ page }) => {
   await page.goto("/#/8");
   await clickButton(page, "Dùng nền tối");
   await page.reload();
+  await expect(page).toHaveURL(/#\/1$/);
   await expect(page.locator("main")).toHaveAttribute("data-dark", "yes");
+  await page.goto("/#/8");
   await clickButton(page, "Dùng nền sáng");
   await expect(page.locator("main")).not.toHaveAttribute("data-dark", "yes");
   await expect(page).toHaveURL(/8$/);
