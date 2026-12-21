@@ -1,6 +1,13 @@
 import { flatten, type Item } from "./model";
 import { alarmNames, clock, type AlarmEvent, type Shared } from "./records";
 
+// Only the station shortcut requires an active, unlinked alarm.
+export function canCreateFromStation(shared: Shared | undefined, station: string) {
+  const event = shared?.alarmEvents?.[station];
+  if (!shared || !event?.id || event.clearedAt != null || event.recoverAt != null) return false;
+  return !shared.tickets.some(ticket => ticket.alarmId === event.id);
+}
+
 // The export split each action into a hit area and a separate text layer.
 // Use one grid cell per action so removing an alarm cannot leave a blank button.
 function footer(workspace: Item, active: boolean) {

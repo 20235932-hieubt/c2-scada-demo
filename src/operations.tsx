@@ -1,3 +1,4 @@
+import { canCreateFromStation } from "./stationAlarms";
 import { Dialog } from "./Dialog";
 import { stations, stationRoute, stationSignal, today, clock } from "./records";
 import { ShiftPanel, type Panel } from "./ShiftPanel";
@@ -32,7 +33,7 @@ type Popup = {
   pick: (value: string) => void;
 };
 type Binding = {
-  disabledTab?: boolean;
+  disabledControl?: boolean;
   pressed?: boolean;
   expanded?: boolean;
   prefetch?: number;
@@ -579,7 +580,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     const navTab = n.items && n.y === 0 && n.h === 64 && n.w <= 240 &&
       /^(2|5|13|17|29|21|26|16|8)$/.test(tag ?? "");
     if (profile && navTab) {
-      if (!canOpenTab(profile.role, Number(tag))) return { title, disabledTab: true };
+      if (!canOpenTab(profile.role, Number(tag))) return { title, disabledControl: true };
       if (tag === "29") return { title, click: () => go(91) };
       if (tag === "21" && profile.role === "lead") return { title, click: () => go(90) };
     }
@@ -674,6 +675,10 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     if (id === 13 && locked && t === "Tạo yêu cầu")
       return { value: "Đã gửi · " + f.reqId };
     if (id === 13 && locked && tag === "14") return { value: "Đã gửi yêu cầu" };
+    if (tag === "create" && stations[id] &&
+        (!profile || !allowed(profile.role, "create") || !canCreateFromStation(shared, station))) {
+      return name.startsWith("Vùng bấm") ? {} : { title, disabledControl: true };
+    }
     if (
       profile &&
       (tag === "create" || name === "Lập sự cố") &&

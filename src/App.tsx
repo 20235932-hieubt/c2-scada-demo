@@ -272,7 +272,7 @@ function Layer({
         });
       }
     : undefined;
-  const interactive = behindDialog ? { inert: true } : props.disabledTab
+  const interactive = behindDialog ? { inert: true } : props.disabledControl
     ? { role: "button", "aria-disabled": true, "aria-label": props.title }
     : action
     ? {
@@ -294,7 +294,7 @@ function Layer({
     : {};
   const className =
     (node.text !== undefined ? css.copy : css.cell) +
-    (action ? " " + css.action : props.disabledTab ? " " + css.restricted : "");
+    (action ? " " + css.action : props.disabledControl ? " " + css.restricted : "");
   if (
     node.text !== undefined &&
     node.h < Number(styles[node.style].fontSize) * 1.7

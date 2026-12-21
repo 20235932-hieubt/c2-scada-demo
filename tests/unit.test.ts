@@ -1112,3 +1112,26 @@ test("handover history distinguishes pending and withdrawn slips from receipts",
   expect(rows(actor("an","operator"))).toHaveLength(0);
   expect(l.data.received).toHaveLength(0);
 });
+
+test("station incident action follows the exact alarm, independently of acknowledgement", async () => {
+  const { canCreateFromStation } = await import("../src/stationAlarms");
+  const shared = new Ledger("").data;
+  const event = shared.alarmEvents!["03"];
+  const ticket = shared.tickets.find(t => t.alarmId === event.id)!;
+  expect(canCreateFromStation(undefined, "03")).toBe(false);
+  expect(canCreateFromStation(shared, "01")).toBe(false);
+  expect(canCreateFromStation(shared, "03")).toBe(false);
+  shared.tickets = shared.tickets.filter(t => t.alarmId !== event.id);
+  delete shared.ack["03"];
+  expect(canCreateFromStation(shared, "03")).toBe(true);
+  shared.ack["03"] = {by:"Vân",at:Date.now()};
+  expect(canCreateFromStation(shared, "03")).toBe(true);
+  shared.tickets.push({...ticket, status:"Đã xử lý"});
+  expect(canCreateFromStation(shared, "03")).toBe(false);
+  shared.alarmEvents!["03"] = {...event, id:"AL-03-next", recoverAt:Date.now()+10000};
+  expect(canCreateFromStation(shared, "03")).toBe(false);
+  shared.alarmEvents!["03"] = {...event, id:"AL-03-next", clearedAt:Date.now()};
+  expect(canCreateFromStation(shared, "03")).toBe(false);
+  shared.alarmEvents!["03"] = {...event, id:"AL-03-next"};
+  expect(canCreateFromStation(shared, "03")).toBe(true);
+});
