@@ -57,6 +57,12 @@ export function canView(role: Role, id: number) {
     (!restrictions[id] || restrictions[id].includes(role))
   );
 }
+// Navigation opens lists and role-specific workspaces, not the legacy form IDs.
+export function canOpenTab(role: Role, tab: number) {
+  const page = tab === 13 ? 87 : tab === 17 ? 89 : tab === 29 ? 91
+    : tab === 21 && role === "lead" ? 90 : tab;
+  return canView(role, page);
+}
 export const actions: Record<string, Role[]> = {
   selectWork: ["operator", "lead", "engineer"],
   selectTicket: ["operator", "lead", "engineer", "maintenance", "manager"],

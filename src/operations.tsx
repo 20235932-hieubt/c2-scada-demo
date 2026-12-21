@@ -8,7 +8,7 @@ import { contextual } from "./contextual";
 import { Auth } from "./auth";
 import { useLocation } from "react-router-dom";
 import { RequestList, RequestHeading, RequestInfo, FollowRequest, type RequestView } from "./RequestWorkspace";
-import { roles, canView, allowed } from "./access";
+import { roles, canView, canOpenTab, allowed } from "./access";
 import { useContext, useRef } from "react";
 import Calendar from "./Calendar";
 import { LeadOverview } from "./LeadOverview";
@@ -31,6 +31,7 @@ type Popup = {
   pick: (value: string) => void;
 };
 type Binding = {
+  disabledTab?: boolean;
   pressed?: boolean;
   expanded?: boolean;
   prefetch?: number;
@@ -574,8 +575,21 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         ? 17
         : base) + p;
     const result: Binding = { title };
-    if (profile?.role === "lead") {
-      if (name === "→21 | Bàn giao") return { title, click: () => go(90) };
+    const navTab = n.items && n.y === 0 && n.h === 64 && n.w <= 240 &&
+      /^(2|5|13|17|29|21|26|16|8)$/.test(tag ?? "");
+    if (profile && navTab) {
+      if (!canOpenTab(profile.role, Number(tag))) return { title, disabledTab: true };
+      if (tag === "29") return { title, click: () => go(91) };
+      if (tag === "21" && profile.role === "lead") return { title, click: () => go(90) };
+    }
+    if (profile && tag === "roles" && t === "⌄") {
+      result.title = "Menu tài khoản";
+      result.field = (
+        <svg className={css.accountChevron} viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 5l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
     }
     if (profile && (name === "→29 | Rà soát nhiễu" || tag === "review" || title === "Rà soát nhiễu" && tag === "29"))
       return canView(profile.role, 91) ? { title, click: () => go(91) } : result;
@@ -597,19 +611,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         if (profile.role==="lead" && base===16) view.current={group:"all",query:"",scroll:0};
         go(87);
       } };
-    if (t === "Báo cáo" && profile?.role !== "manager")
-      return {
-        field: (
-          <span
-            tabIndex={0}
-            aria-disabled="true"
-            title="Chỉ tài khoản Quản lý được xem báo cáo"
-            className={css.restricted}
-          >
-            Báo cáo
-          </span>
-        ),
-      };
     if (name.startsWith("Vùng bấm") && (tag === "mode" || tag === "cases"))
       return {};
     if (tag === "mode" && profile) {

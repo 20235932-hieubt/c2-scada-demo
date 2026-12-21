@@ -1232,3 +1232,36 @@ test("lead can always open both supervision tabs without operator controls", asy
     await expect(pane.getByRole("button", { name: /Gửi bàn giao|Xác nhận nhận ca|Thu hồi phiếu|Gửi rà soát/ })).toHaveCount(0);
   }
 });
+
+const navCases = [
+  ["cuong", [26]], ["an", [26]], ["van", [26]],
+  ["thanh", [26]], ["ha", [26]], ["bao", [13, 21, 26]],
+  ["minh", [13, 29, 21, 26]], ["lan", [13, 29, 21, 26]],
+  ["dung", [13, 29, 21]],
+] as const;
+for (const [user, disabled] of navCases) {
+  test("workspace navigation permissions for " + user, async ({page}) => {
+    await sign(page, user);
+    const pane = page.locator('[data-pane="workspace"]');
+    const arrow = pane.getByRole("button", {name:"Menu tài khoản", exact:true});
+    await expect(arrow.locator("svg")).toBeVisible();
+    const locked = new Set<number>(disabled);
+    for (const id of [2, 5, 13, 17, 29, 21, 26, 16, 8]) {
+      const tab = pane.locator('[data-layer="02 / Thao tác"] > [data-layer^="→' + id + ' |"]').first();
+      await expect(tab).toBeVisible();
+      if (locked.has(id)) {
+        await expect(tab).toHaveAttribute("aria-disabled","true");
+        await expect(tab).not.toHaveAttribute("tabindex","0");
+      } else {
+        await expect(tab).not.toHaveAttribute("aria-disabled","true");
+      }
+    }
+    await arrow.click();
+    await expect(page.getByText("Đăng xuất",{exact:true}).last()).toBeVisible();
+    for (const id of locked) {
+      const target = id === 13 ? 87 : id === 29 ? 91 : id;
+      await page.goto("/#/" + target);
+      await expect(page).not.toHaveURL(new RegExp("/" + target + "$"));
+    }
+  });
+}

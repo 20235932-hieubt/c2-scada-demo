@@ -248,7 +248,6 @@
   opacity: 0.55;
 }
 .stage [data-layer="→26 | Báo cáo"] > .copy {
-  /* Share the other tabs' text row. Only widen the label for the lock icon. */
   grid-column: 1 / -1 !important;
   display: flex;
   align-items: center;
@@ -256,26 +255,18 @@
   text-align: center !important;
   white-space: nowrap !important;
 }
-.restricted {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: .3em;
-  color: var(--c696f74);
-  cursor: help;
-  pointer-events: auto;
+.stage .restricted,
+.stage .restricted > .copy {
+  color: var(--c696f74) !important;
+  pointer-events: none;
+  cursor: default;
 }
-.restricted:focus:after,
-.restricted:hover:after {
-  content: attr(title);
-  position: fixed;
-  top: 15vh;
-  right: 10vw;
-  background: #202d37;
-  color: white;
-  padding: 12px;
-  z-index: 90;
-  font-size: 15px;
+.accountChevron {
+  width: calc(16 * var(--unit));
+  height: calc(16 * var(--unit));
+  margin: auto;
+  flex: none;
+  pointer-events: none;
 }
 .detail h3 {
   font-weight: 650;

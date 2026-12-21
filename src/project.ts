@@ -57,6 +57,9 @@ function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
       n.items.push({name:"live:monitor",style:0,x:32,y:804,w:1856,h:n.h-804-8});
     }
     if (n.items) {
+      const account = n.items.find(c => c.name?.startsWith("→roles |") && c.text && c.text !== "⌄");
+      const chevron = n.items.find(c => c.name === "→roles | ⌄");
+      if (account && chevron) chevron.y = account.y + (account.h - chevron.h) / 2;
       // Reserve space for eight digits on the live clocks and the alarm detail strip.
       if (["Tiêu đề màn giám sát","Thanh điều hành / C2","Thanh điều hành / Phiên làm việc"].includes(n.name??"")) {
         for (const c of n.items) if (/^\d{2}:\d{2}:\d{2}$/.test(c.text??"")) c.w=134;
