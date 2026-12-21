@@ -3,21 +3,21 @@ import { clock, today, pumpKey, type Job, type Shared } from "./records";
 import { readings } from "./stations";
 import css from "./RequestWorkspace.module.css";
 
-type Group = "all" | "mine" | "waiting" | "done";
+type Group = "all" | "waiting" | "done";
 export type RequestView = { group: Group; query: string; scroll: number };
 const groups: [Group, string][] = [
-  ["all","Tất cả"], ["mine","Cần tôi xử lý"], ["waiting","Đang theo dõi"], ["done","Đã kết thúc"],
+  ["all","Tất cả"], ["waiting","Đang theo dõi"], ["done","Đã kết thúc"],
 ];
 const fold = (value:string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replaceAll("đ","d");
 const timestamp = (value?:string) => Number(value)>0 ? clock(Number(value))+" · "+today(Number(value)) : "—";
 const purpose = (job:Job) => job.requestFields?.reqType==="start" ? "Bật bơm" : "Dừng bơm";
 
 // A waiting request has different legacy template IDs on the two workstations.
-export function requestState(job:Job, lead:boolean) {
+export function requestState(job:Job, _lead:boolean) {
   const f=job.requestFields;
   switch(job.target) {
-    case 13: case 14: return { label:"Chờ trưởng ca duyệt", tone:"wait", group:lead?"mine":"waiting" };
-    case 15: return { label:"Chờ vận hành xác nhận", tone:"wait", group:lead?"waiting":"mine" };
+    case 13: case 14: return { label:"Chờ trưởng ca duyệt", tone:"wait", group:"waiting" };
+    case 15: return { label:"Chờ vận hành xác nhận", tone:"wait", group:"waiting" };
     case 50: return { label:"Chờ phản hồi PLC", tone:"wait", group:"waiting" };
     case 51: case 86: return { label:"PLC đã xác nhận", tone:"ok", group:"done" };
     case 52: return { label:"PLC từ chối", tone:"error", group:"done" };
