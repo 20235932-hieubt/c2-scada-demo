@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { JournalRange } from "./JournalRange";
 import css from "./App.module.css";
 
@@ -14,12 +14,26 @@ export function JournalFilter({ field: { anchor, name }, value, actors, pick, cl
   pick: (value: string) => void;
   close: (next: undefined) => void;
 }) {
-  const panel = useRef<HTMLDivElement>(null);
   const calendar = name === "Từ ngày" || name === "Đến ngày";
   const options = name === "Trạm"
     ? ["Tất cả", "Trạm 01", "Trạm 02", "Trạm 03", "Trạm 04", "Trạm 05", "Trạm 06"]
     : [...new Set(["Tất cả", "An", "Bảo", "Cường", "Dũng", "Hà", "Lan", "Minh", "Thành", "Vân", ...actors.filter(Boolean)])];
 
+  return <DropdownMenu anchor={anchor} name={name} journal options={options}
+    value={value} pick={pick} close={close}>
+    {calendar && <JournalRange start={from} end={to} editStart={name==="Từ ngày"}
+      cancel={()=>{ close(undefined); anchor.focus({preventScroll:true}); }}
+      apply={(a,b)=>{ applyRange(a,b); close(undefined); anchor.focus({preventScroll:true}); }} />}
+  </DropdownMenu>;
+}
+
+export function DropdownMenu({anchor,name,options,value,pick,close,children,journal,width}: {
+  anchor: HTMLElement; name: string; options: string[]; value?: string;
+  pick: (value: string) => void; close: (next: undefined) => void;
+  children?: ReactNode; journal?: boolean; width?: number;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  const calendar = Boolean(children);
   useLayoutEffect(() => {
     const el = panel.current!;
     const position = () => {
@@ -30,13 +44,13 @@ export function JournalFilter({ field: { anchor, name }, value, actors, pick, cl
         close(undefined);
         return;
       }
-      const width = Math.min(vw - 16, calendar ? Math.max(320, Math.min(376, r.width)) : r.width);
+      const menuWidth = Math.min(vw - 16, calendar ? Math.max(320, Math.min(376, r.width)) : width ?? r.width);
+      el.style.width = menuWidth + "px";
       const below = vh - r.bottom - 14;
       const above = r.top - 14;
-      const up = below < (calendar ? 410 : 300) && above > below;
+      const up = below < Math.min(el.scrollHeight + 2, calendar ? 460 : 392) && above > below;
       Object.assign(el.style, {
-        width: width + "px",
-        left: Math.max(8, Math.min(r.left, vw - width - 8)) + "px",
+        left: Math.max(8, Math.min(width ? r.right - menuWidth : r.left, vw - menuWidth - 8)) + "px",
         top: up ? "auto" : r.bottom + 6 + "px",
         bottom: up ? vh - r.top + 6 + "px" : "auto",
         maxHeight: Math.max(0, Math.min(up ? above : below, calendar ? 460 : 392)) + "px",
@@ -72,7 +86,7 @@ export function JournalFilter({ field: { anchor, name }, value, actors, pick, cl
       document.removeEventListener("focusin", outside);
       document.removeEventListener("keydown", escape, true);
     };
-  }, [anchor, calendar, close]);
+  }, [anchor, calendar, close, width, options.length]);
 
   const dismiss = () => {
     close(undefined);
@@ -80,7 +94,7 @@ export function JournalFilter({ field: { anchor, name }, value, actors, pick, cl
   };
   return (
     <div ref={panel} className={css.popup + " " + css.journalPopup}
-      role="group" aria-label={name} data-journal={name} data-calendar={calendar}
+      role="group" aria-label={name} data-journal={journal ? name : undefined} data-calendar={calendar}
       onKeyDown={e => {
         if (calendar || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
         e.preventDefault();
@@ -88,8 +102,7 @@ export function JournalFilter({ field: { anchor, name }, value, actors, pick, cl
         const index = buttons.indexOf(e.target as HTMLButtonElement);
         buttons[(index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length]?.focus();
       }}>
-      {calendar ? <JournalRange start={from} end={to} editStart={name==="Từ ngày"}
-        cancel={dismiss} apply={(a,b)=>{ applyRange(a,b); dismiss(); }} /> :
+      {calendar ? children :
         options.map(v => (
           <button key={v} type="button" data-layer={"Chọn / " + v}
             aria-pressed={value === v} onClick={() => { pick(v); dismiss(); }}>{v}</button>

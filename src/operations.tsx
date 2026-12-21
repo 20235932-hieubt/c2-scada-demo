@@ -12,7 +12,7 @@ import { roles, canView, allowed } from "./access";
 import { useContext, useRef } from "react";
 import Calendar from "./Calendar";
 import { LeadOverview } from "./LeadOverview";
-import { JournalFilter, type JournalAnchor } from "./JournalFilter";
+import { DropdownMenu, JournalFilter, type JournalAnchor } from "./JournalFilter";
 import { JournalDetail } from "./JournalDetail";
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { Screen, useScreenNavigation } from "./display";
@@ -24,8 +24,9 @@ import { AlarmWorkspace, MonitorAlarms } from "./AlarmWorkspace";
 import css from "./App.module.css";
 type Popup = {
   width?: number;
-  x: number;
-  y: number;
+  anchor: HTMLElement;
+  name: string;
+  value?: string;
   options: string[];
   pick: (value: string) => void;
 };
@@ -826,10 +827,10 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         title: name,
         click: (e) => {
           e.stopPropagation();
-          const box = e.currentTarget.getBoundingClientRect();
           setPopup({
-            x: box.left,
-            y: box.bottom,
+            anchor: e.currentTarget as HTMLElement, name,
+            value: name === "Trạm" ? "Trạm " + data.guideStation :
+              name === "Thiết bị" ? data.guideDevice : data.guideIssue,
             options: choices,
             pick: (v) =>
               update(
@@ -1246,16 +1247,10 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       if (!profile && name !== "Đăng nhập")
         return notify("Đăng nhập để thực hiện thao tác.");
       const menu = (options: string[], pick: Popup["pick"]) => {
-        const box = e.currentTarget.getBoundingClientRect();
+        const anchor = e.currentTarget as HTMLElement;
         setPopup({
-          x: Math.max(0, Math.min(box.left, innerWidth - 240)),
-          y: Math.max(
-            0,
-            Math.min(
-              box.bottom,
-              innerHeight - Math.min(350, options.length * 52),
-            ),
-          ),
+          anchor, name: name || title,
+          value: options.find(v => anchor.textContent?.replace(/[⌄⌃]/g, "").trim() === v),
           options,
           pick,
         });
@@ -1409,10 +1404,8 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         return update({ audio: data.audio ? "" : "on" });
       }
       if (tag === "roles" && profile) {
-        const box = e.currentTarget.getBoundingClientRect();
         setPopup({
-          x: Math.max(8, Math.min(innerWidth - 168, box.right - 160)),
-          y: Math.max(0, Math.min(innerHeight - 56, box.bottom + 4)),
+          anchor: e.currentTarget as HTMLElement, name: "Tài khoản",
           width: 160,
           options: ["Đăng xuất"],
           pick: () => void auth.signOut().catch(message),
@@ -2069,22 +2062,8 @@ export function useOperations(route: number, source?: Item, navigating = false, 
             }}
           />
         )}
-        {popup && (
-          <div className={css.popup} style={{ left: popup.x, top: popup.y, width: popup.width }}>
-            {popup.options.map((v) => (
-              <button
-                key={v}
-                onClick={() => {
-                  setPopup(undefined);
-                  setCalendar(undefined);
-                  popup.pick(v);
-                }}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-        )}
+        {popup && <DropdownMenu {...popup} close={setPopup}
+          pick={v => { setCalendar(undefined); popup.pick(v); }} />}
         {notice && !panel && (
           <div role="status" className={css.notice}>
             {notice}

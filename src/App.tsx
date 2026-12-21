@@ -333,6 +333,10 @@ function Layer({
         )}
       </div>
     );
+  const dropdown = node.w <= 1100 && node.h <= 90 && (
+    (items.length === 2 && items.some(child => child.text === "⌄" || child.text === "⌃")) ||
+    (ops.viewId === 8 && ["Trạm","Thiết bị","Tình huống"].includes(node.name ?? ""))
+  ) && node.name !== "Thu gọn" && !node.name?.includes("account");
   const columns = tracks(items, "x", node.w, unit),
     rows = tracks(items, "y", node.h, unit);
   return (
@@ -355,6 +359,8 @@ function Layer({
           : undefined
       }
       data-layer={node.name}
+      data-dropdown={dropdown ? (props.expanded || items.some(c=>c.text==="⌃") ? "open" : "closed") : undefined}
+      title={dropdown ? props.title : undefined}
       {...feedback(node, parent)}
       className={className}
       style={{
