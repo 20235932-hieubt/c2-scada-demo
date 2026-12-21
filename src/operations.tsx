@@ -413,6 +413,14 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     save(next, user);
     setData(next);
   }
+  function openAlarmStation(code: string) {
+    update({
+      station: code,
+      "9Trạm": "Trạm " + code,
+      ["signal:" + code]: code === "05" ? "Mực nước" : "Áp suất Bơm 02",
+    });
+    go(stationRoute(code, shared));
+  }
   function go(to: number) {
     setPopup(undefined);
     setCalendar(undefined);
@@ -987,7 +995,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     if (id === 32 && title === "Xem cảnh báo")
       return {
         title,
-        click: () => go(f.revStation === "05" ? 83 : shared?.ack["03"] ? 7 : 6),
+        click: () => openAlarmStation(f.revStation || "03"),
       };
     if (id === 32 && title === "Mở trạm")
       return { title, click: () => go(stationRoute(f.revStation, shared)) };
@@ -1266,15 +1274,14 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           !(await permit("ack", undefined, { station: code, alarmId:shared?.alarmEvents?.[code]?.id || "" }))
         )
           return;
-        if (code === "03") return go(7);
+        if (code === "03") return openAlarmStation(code);
         return notify("Đã tiếp nhận cảnh báo Trạm " + code);
       }
       if (tag?.match(/^a[345]$/)) {
         const code = "0" + tag.slice(-1);
-        update({ station: code, "9Trạm": "Trạm " + code });
-        if (code === "03") return go(shared?.ack[code] || shared?.alarmEvents?.[code]?.acknowledgedAt != null ? 7 : 6);
-        if (code === "04" && id === 3) return go(5);
-        return go(code === "04" ? 3 : 83);
+        if (p === "02 / Thao tác" && (title === "Xem cảnh báo" || name.endsWith("| Cảnh báo")))
+          return go(5);
+        return openAlarmStation(code);
       }
       if (tag === "choose")
         return menu(
@@ -1780,7 +1787,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       )
         return go(79);
 
-      if (target === 6 && shared?.ack["03"]) return go(7);
+      if (target === 6 || target === 7 || target === 83) return openAlarmStation(target === 83 ? "05" : "03");
       if (target) {
         const dest = destination(profile.role, w, target);
         if (dest && visible(profile.role, w, dest)) return go(dest);
@@ -1878,9 +1885,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         "Trạm " + k + " · " + event.device + " · " + alarmNames[k], clock(event.occurredAt),
         "Chỉ xem. Đăng nhập để thao tác.",
       ]);
-      const ack = event.acknowledgedAt != null || (shared ? shared.ack[k] : auth.overview?.acknowledged.includes(k));
-      update({ station: k, ["signal:" + k]: k === "05" ? "Mực nước" : "Áp suất Bơm 02" });
-      go(k === "03" ? (ack ? 7 : 6) : k === "05" ? 83 : stationRoute(k, shared));
+      openAlarmStation(k);
     };
     if (kind === "alarms") {
       return <AlarmWorkspace
