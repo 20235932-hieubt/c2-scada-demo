@@ -14,7 +14,7 @@ export interface Profile {
 }
 const restrictions: Record<number, Role[]> = {
   90: ["lead"],
-  91: ["lead"],
+  91: ["lead", "operator", "engineer"],
   87: ["operator", "lead"],
   88: ["operator", "lead"],
   62: ["operator"],

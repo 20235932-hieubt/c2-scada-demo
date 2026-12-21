@@ -98,21 +98,22 @@ export function accessible(p: Profile, j: Work) {
 export function summarize(j: Work, p: Profile): Job {
   const { state: s, kind, id, response } = j,
     f = s.fields;
-  if (kind === "review")
+  if (kind === "review") {
+    const status = s.review === "sent" ? (f.revMore ? "Chờ bổ sung" : "Chờ kỹ sư")
+      : s.review === "examined" ? "Chờ trưởng ca" : "Đã phản hồi";
     return {
       kind,
       id,
       station: f.revStation,
       pump: "",
       actor: f.revBy,
-      status:
-        s.review === "sent"
-          ? f.revMore
-            ? "Chờ bổ sung"
-            : "Chờ kỹ sư"
-          : s.review === "examined"
-            ? "Chờ trưởng ca"
-            : "Đã phản hồi",
+      status,
+      reviewDetail: accessible(p,j) ? {
+        id, station: f.revStation, actor: f.revBy, status,
+        at: Number(f.revAt) || 0, reason: f.revReason || "",
+        engineer: f.revEngineer, lead: f.revLead,
+        evidence: f.revEvidence, conclusion: f.revConclusion, reply: f.revReply,
+      } : undefined,
       target:
         p.role === "engineer"
           ? 30
@@ -124,6 +125,7 @@ export function summarize(j: Work, p: Profile): Job {
                 ? 79
                 : 29,
     };
+  }
   const [status, target]: [string, number] =
     s.request === "waiting"
       ? ["Chờ duyệt", p.role === "lead" ? 14 : 13]

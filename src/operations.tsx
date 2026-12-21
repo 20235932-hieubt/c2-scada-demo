@@ -576,9 +576,9 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     const result: Binding = { title };
     if (profile?.role === "lead") {
       if (name === "→21 | Bàn giao") return { title, click: () => go(90) };
-      if (name === "→29 | Rà soát nhiễu" || name.startsWith("→review |"))
-        return { title, click: () => go(91) };
     }
+    if (profile && (name === "→29 | Rà soát nhiễu" || tag === "review" || title === "Rà soát nhiễu" && tag === "29"))
+      return canView(profile.role, 91) ? { title, click: () => go(91) } : result;
     if (profile && /^→[ps][1-6] \| Bơm 0[12]$/.test(name)) {
       const signal="Áp suất "+title;
       return {
@@ -1329,48 +1329,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         profile?.role === "operator"
       )
         return begin("review", station);
-      if (
-        (title === "Xin quyền" ||
-          title === "Rà soát nhiễu" ||
-          tag === "confirm" ||
-          tag === "review") &&
-        profile &&
-        w
-      ) {
-        const kind =
-          title === "Xin quyền" || tag === "confirm" ? "request" : "review";
-        if(kind==="request") return go(87);
-        const tasks = jobs.filter((j) => j.kind === kind);
-        const code = stations[id] || data.station || "03";
-        const create = () =>
-          begin(
-            kind,
-            !["03", "05"].includes(code) ? "03" : code,
-            shared?.stopped.includes(code + "-01") ? "02" : "01",
-          );
-        if (!tasks.length)
-          return profile.role === "operator"
-            ? create()
-            : notify("Không có công việc được giao.");
-        if (tasks.length === 1) return pickJob(tasks[0]);
-        const labels = tasks.map((j) =>
-          [
-            j.id,
-            "Trạm " + j.station,
-            j.pump ? "Bơm " + j.pump : "",
-            "Người gắn cờ: " + j.actor,
-            j.status,
-          ]
-            .filter(Boolean)
-            .join(" · "),
-        );
-        if (profile.role === "operator") labels.push("Tạo yêu cầu mới");
-        return menu(labels, (v) => {
-          const job = tasks[labels.indexOf(v)];
-          if (job) void pickJob(job);
-          else void create();
-        });
-      }
+      if (title === "Xin quyền" || tag === "confirm") return go(87);
       if (
         (target === 2 || tag === "s5" || /^Mở Trạm 0/.test(title)) &&
         [
@@ -1800,9 +1759,12 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       {["Áp suất Bơm 01","Áp suất Bơm 02","Áp suất đường xả chung","Lưu lượng","Mực nước"].map(v=><option key={v}>{v}</option>)}
     </select>;
     if (kind === "leadHandovers" || kind === "leadReviews") {
-      if (profile?.role !== "lead") return null;
-      return <LeadOverview key={kind} reviews={kind === "leadReviews"} view={shared?.leadView}
-        jobs={jobs} open={pickJob} />;
+      const reviews = kind === "leadReviews";
+      if (!profile || !canView(profile.role, reviews ? 91 : 90)) return null;
+      return <LeadOverview key={kind} reviews={reviews}
+        view={profile.role === "lead" ? shared?.leadView : undefined}
+        jobs={jobs} open={pickJob} blocked={shared?.openReviews}
+        create={reviews && profile.role === "operator" ? code => void begin("review",code) : undefined} />;
     }
     if(kind==="incidents" && profile) return <IncidentList key={incidentListKey} profile={profile} tickets={shared?.tickets??[]}
       view={incidentFilters.current} open={t=>void showCase(t)}/>;
