@@ -932,7 +932,7 @@ test("additional handover can be withdrawn only while awaiting receipt", async (
     if (id === 5) {
       const workspace = page.locator('[data-pane="workspace"]');
       await expect(workspace.getByRole("region", { name: "Cảnh báo hiện hành" })).toBeVisible();
-      await expect(workspace.getByRole("heading", { name: "Lịch sử tiếp nhận" })).toBeVisible();
+      await expect(workspace.getByRole("heading", { name: "Lịch sử tiếp nhận" })).toHaveCount(0);
     }
     await expect(page.getByText("Tình hình ca trực", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Chưa có việc cần bàn giao.")).toHaveCount(0);
@@ -1065,20 +1065,19 @@ test("monitor totals and visible alarm rows agree with the active source events"
     left.getByText("Cảnh báo hiện hành (" + active + ")", { exact: true }),
   ).toBeVisible();
   await expect(
-    right.getByText(active + " cảnh báo hiện hành", { exact: true }),
+    right.getByRole("heading", { name: "Cảnh báo", exact: true }),
   ).toBeVisible();
   const current = right.getByRole("region", { name: "Cảnh báo hiện hành" });
   const history = right.getByRole("region", { name: "Lịch sử tiếp nhận" });
   await expect(current).toBeVisible();
-  await expect(history).toBeVisible();
+  await expect(history).toHaveCount(0);
   await expect(right.getByText("Tình hình ca trực")).toHaveCount(0);
   const pane = (await right.boundingBox())!;
-  for (const region of [current, history]) {
-    const box = (await region.boundingBox())!;
-    expect(box.width).toBeGreaterThan(pane.width * .9);
-    expect(await region.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  }
-  await expect(right.getByRole("button", { name: "Nhật ký thao tác" })).toBeVisible();
+  const box = (await current.boundingBox())!;
+  expect(box.width).toBeGreaterThan(pane.width * .9);
+  expect(box.height).toBeGreaterThan(pane.height * .55);
+  expect(await current.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expect(right.getByRole("button", { name: "Nhật ký thao tác" })).toHaveCount(0);
   for (const p of [left, right])
     await expect(p.locator('[data-layer*="C2 / Dòng cảnh báo"]')).toHaveCount(
       active,
@@ -1197,7 +1196,7 @@ test("journal applies a range together and cancels edits without changing other 
   await expect(filter("Trạm")).toContainText("Trạm 03");
 });
 
-test("alarm filters preserve the history and open the current critical alarm", async ({ page }) => {
+test("alarm filters keep the history hidden and open the current critical alarm", async ({ page }) => {
   await sign(page, "cuong");
   await page.goto("/#/5");
   const pane = page.locator('[data-pane="workspace"]');
@@ -1210,7 +1209,7 @@ test("alarm filters preserve the history and open the current critical alarm", a
     const count = Number(await button.locator("b").innerText());
     await button.click();
     await expect(board.locator("[data-layer]")).toHaveCount(count);
-    await expect(pane.getByRole("region", {name: "Lịch sử tiếp nhận"})).toBeVisible();
+    await expect(pane.getByRole("region", {name: "Lịch sử tiếp nhận"})).toHaveCount(0);
     if (key !== "pending") await expect(board.locator('[data-level="' + key + '"]')).toHaveCount(count);
   }
   await filters.getByRole("button", { name: "Tất cả" }).click();

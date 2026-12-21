@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { alarmNames, clock, today, titles, type AlarmEvent, type Shared } from "./records";
+import { alarmNames, clock, type AlarmEvent, type Shared } from "./records";
 import css from "./AlarmWorkspace.module.css";
 
 type Props = {
@@ -8,7 +8,6 @@ type Props = {
   open: (event: AlarmEvent) => void;
   accept?: (event: AlarmEvent) => void;
   simulate?: (station:string) => Promise<boolean>;
-  journal: () => void;
 };
 
 function priority(station: string) {
@@ -23,25 +22,10 @@ function alarmState(event: AlarmEvent, shared?: Shared, acknowledged?: string[])
   return received || event.acknowledgedAt != null ? "Đã nhận" : "Chưa nhận";
 }
 
-function receiptHistory(shared?: Shared) {
-  if (!shared) return [];
-  const actors = new Map(
-    shared.logs.filter(log => log.action === titles.ack).map(log => [log.ref, log.actor]),
-  );
-  const events = [...Object.values(shared.alarmEvents ?? {}), ...(shared.alarmHistory ?? [])];
-  return events.flatMap(event => {
-    const current = shared.alarmEvents?.[event.station]?.id === event.id;
-    const ack = current ? shared.ack[event.station] : undefined;
-    const at = event.acknowledgedAt ?? ack?.at;
-    return at == null ? [] : [{ event, at, by: ack?.by ?? actors.get(event.id) ?? "—" }];
-  }).sort((a, b) => b.at - a.at);
-}
-
-export function AlarmWorkspace({ active, shared, open, accept, simulate, journal }: Props) {
+export function AlarmWorkspace({ active, shared, open, accept, simulate }: Props) {
   const [station, choose] = useState("");
   const choices = ["03","04","05"];
   const available = (code:string)=>!active.some(e=>e.station===code);
-  const receipts = receiptHistory(shared);
   const [filter, setFilter] = useState("all");
   const levels = [
     ["critical", "▲", "Khẩn cấp"],
@@ -76,7 +60,6 @@ export function AlarmWorkspace({ active, shared, open, accept, simulate, journal
               <span aria-hidden="true">▲</span> Cảnh báo khẩn cấp
             </button>
           )}
-          <button type="button" onClick={journal}>Nhật ký thao tác <span aria-hidden="true">›</span></button>
         </div>
       </header>
 
@@ -122,28 +105,6 @@ export function AlarmWorkspace({ active, shared, open, accept, simulate, journal
             </div>
           );
         })}
-      </div>
-
-      <div className={css.history} role="region" aria-label="Lịch sử tiếp nhận">
-        <h2>Lịch sử tiếp nhận</h2>
-        {receipts.length === 0 ? <p className={css.empty}>Chưa có cảnh báo được tiếp nhận.</p> :
-          <div className={css.scroll} tabIndex={0} aria-label="Các lần tiếp nhận">
-            <table>
-              <thead><tr>
-                <th>Thời gian tiếp nhận</th><th>Trạm / Thiết bị</th>
-                <th>Nội dung cảnh báo</th><th>Người tiếp nhận</th>
-              </tr></thead>
-              <tbody>
-                {receipts.map(({ event, at, by }) => (
-                  <tr key={event.id}>
-                    <td><time>{clock(at)}</time> <span>{today(at)}</span></td>
-                    <td>Trạm {event.station} / {event.device}</td>
-                    <td>{alarmNames[event.station]}</td><td>{by}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>}
       </div>
     </div>
   );

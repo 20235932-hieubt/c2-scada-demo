@@ -1823,7 +1823,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           ? event => void permit("ack", undefined, { station: event.station, alarmId: event.id })
           : undefined}
         simulate={shared?.canDemoAlarm ? station=>permit("demoAlarm",undefined,{station}) : undefined}
-        journal={() => go(routes.history)}
       />;
     }
     return <MonitorAlarms active={active} shared={shared} open={openAlarm}
