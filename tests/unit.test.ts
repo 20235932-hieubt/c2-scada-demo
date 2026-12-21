@@ -1176,3 +1176,37 @@ test("Bảo can inspect a previous night's archived alarm at its exact Vietnam t
   expect(html).toContain("6,2 bar");
   expect(html).toContain("20/12/2026");
 });
+
+test("submit creates the first incident without an existing detail route or a reused journal ID", async () => {
+  const { routes } = await import("../src/routes");
+  expect(routes["Gửi sự cố"]).toBeUndefined();
+  for (const station of ["03","04","05"]) {
+    for (const sender of [owner,lead]) {
+      const ledger = new Ledger("");
+      ledger.data.tickets = [];
+      ledger.data.active = "";
+      ledger.data.logs = ["INC-104","REV-999","INC-120","INC-119"].map(ref => ({
+        at: 1, actor: "demo", station, action: "Lập sự cố", ref, result: "", detail: "",
+      }));
+      const event = ledger.data.alarmEvents![station];
+      const fields = {station, alarmId:event.id, pump:"02", description:"Kiểm tra " + station};
+      expect(ledger.apply(sender,"create","",{...fields,description:" "})).toBeTruthy();
+      expect(ledger.apply(sender,"create","",{...fields,alarmId:"old"})).toBeTruthy();
+      expect(ledger.data.tickets).toHaveLength(0);
+      expect(ledger.apply(sender,"create","",fields)).toBeUndefined();
+      expect(ledger.data.tickets).toHaveLength(1);
+      expect(ledger.data.tickets[0]).toMatchObject({
+        id:"INC-121", station, owner:sender.name, device:event.device,
+        alarmId:event.id, occurredAt:event.occurredAt, status:"Chờ tiếp nhận",
+        supervisor:"thanh", description:fields.description,
+      });
+      expect(ledger.inbox(sender).shared.active).toBe("INC-121");
+      expect(ledger.data.logs.filter(e=>e.ref==="INC-121")).toHaveLength(1);
+      ledger.data.tickets = [];
+      ledger.data.active = "";
+      const restored = Ledger.restore(ledger.snapshot());
+      expect(restored.apply(sender,"create","",fields)).toBeUndefined();
+      expect(restored.data.active).toBe("INC-122");
+    }
+  }
+});

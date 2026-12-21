@@ -212,11 +212,16 @@ export class Ledger {
     });
   }
   private nextId() {
-    return (
-      "INC-" +
-      (Math.max(103, ...this.data.tickets.map((t) => Number(t.id.slice(4)))) +
-        1)
-    );
+    // A cleared demo ticket can still own journal entries under its original ID.
+    let highest = 103;
+    const include = (ref: string) => {
+      if (!/^INC-\d+$/.test(ref)) return;
+      const number = Number(ref.slice(4));
+      if (Number.isSafeInteger(number)) highest = Math.max(highest, number);
+    };
+    for (const ticket of this.data.tickets) include(ticket.id);
+    for (const entry of this.data.logs) include(entry.ref);
+    return "INC-" + (highest + 1);
   }
   private path: string;
   constructor(path: string, backup?: unknown) {

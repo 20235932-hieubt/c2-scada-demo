@@ -64,7 +64,6 @@ export const routes: Record<string, number> = {
   "Tra hướng dẫn": 8,
   "Sơ đồ trạm": 2,
   "Lập sự cố": 18,
-  "Gửi sự cố": 17,
   "Tiếp nhận và phân công": 19,
   "Xác nhận hoàn thành": 20,
   "Lịch sử bàn giao": 62,
