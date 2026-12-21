@@ -809,10 +809,14 @@
   text-align: center !important;
 }
 
-/* Let the engineer's selected review grow before the optional next job. */
+/* The selected review grows before the optional next job on all three workspaces. */
 .stage [data-layer="Ngữ cảnh và hồ sơ"]:has(> [data-live="reviewSource"]) {
   grid-template-rows: calc(26 * var(--unit)) calc(30 * var(--unit)) calc(34 * var(--unit))
     minmax(0, max-content) calc(14 * var(--unit)) calc(116 * var(--unit)) 1fr !important;
+}
+.stage [data-layer="Ngữ cảnh và hồ sơ"]:has(> [data-live="reviewSource"] > .reviewPeople) {
+  grid-template-rows: calc(26 * var(--unit)) calc(30 * var(--unit)) calc(34 * var(--unit))
+    minmax(0,1fr) calc(24 * var(--unit)) !important;
 }
 .reviewSource {
   display: grid;
@@ -837,11 +841,19 @@
   padding-top: .7em;
   border-top: 1px solid var(--ca8adb1);
 }
-.reviewSource dl {
+.reviewSource dl, .reviewPeople {
   display: grid;
   grid-template-columns: max-content minmax(0,1fr);
   gap: .55em 1.4em;
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
-.reviewSource dd { margin: 0; min-width: 0; }
+.reviewSource dd, .reviewPeople dd { margin: 0; min-width: 0; }
+.reviewPeople {
+  padding: 1.1em 1.15em;
+  font-size: calc(19 * var(--unit));
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.reviewPeople dt { font-weight: 600; }

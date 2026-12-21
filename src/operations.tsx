@@ -3,7 +3,8 @@ import { canCreateFromStation } from "./stationAlarms";
 import { Dialog } from "./Dialog";
 import { stations, stationRoute, stationSignal, today, clock } from "./records";
 import { ShiftPanel, type Panel } from "./ShiftPanel";
-import { titles, alarmNames, scenarios, alarmSummary } from "./records";
+import { ReviewSource } from "./ReviewSource";
+import { titles, alarmNames, scenarios, captureAlarm } from "./records";
 import { IncidentList, IncidentHeading, IncidentInfo, IncidentTeam, IncidentSteps, emptyIncidentView } from "./IncidentWorkspace";
 import { comparison, report, scope } from "./analytics";
 import { destination, visible } from "./workflow";
@@ -1731,23 +1732,24 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         <span aria-hidden="true">←</span> Danh sách rà soát
       </button>
     );
-    if (kind === "reviewSource" && id === 30) {
-      const job = jobs.find(j => j.kind === "review" && j.id === f.revId);
-      const source = job?.reviewDetail?.alarmSource;
-      const site = source?.station || job?.station || f.revStation;
-      const device = source?.device || (site === "05" ? "Cảm biến mức" : site === "03" ? "Bơm 02" : "");
-      return <section className={css.reviewSource} aria-label="Thông tin yêu cầu rà soát">
-        <strong>{[f.revId, site && "Trạm " + site].filter(Boolean).join(" · ")}{device && " / " + device}</strong>
-        {source && <>
-          <strong>{alarmSummary(source)}</strong>
-          <dl>
-            <dt>Phát sinh</dt>
-            <dd>{clock(source.occurredAt)} · {today(source.occurredAt)}</dd>
-            <dt>Mã cảnh báo</dt>
-            <dd>{source.id}</dd>
-          </dl>
-        </>}
-      </section>;
+    if (kind === "reviewSource") {
+      const drafting = (id === 29 || id === 79) && !locked;
+      const job = drafting ? undefined : jobs.find(j => j.kind === "review" && j.id === f.revId);
+      const detail = job?.reviewDetail;
+      const stationCode = id === 79 ? "05" : "03";
+      const event = shared?.alarmEvents?.[stationCode];
+      const source = drafting
+        ? event && !event.clearedAt ? captureAlarm(event) : undefined
+        : detail?.alarmSource;
+      return <ReviewSource
+        reviewId={drafting ? undefined : f.revId}
+        site={drafting ? stationCode : job?.station || f.revStation}
+        source={source}
+        staff={id === 31 ? {
+          actor: detail?.actor || job?.actor || f.revBy,
+          engineer: detail?.engineer || f.revEngineer,
+        } : undefined}
+      />;
     }
     if (kind === "stationTrend" && trend) return (
       <TrendRange key={user + ":" + station} config={trend}

@@ -11,7 +11,6 @@ import {
   stations,
   stationSignal,
   alarmNames,
-  alarmSummary,
   captureAlarm,
   type Shared,
   type Job,
@@ -1046,12 +1045,6 @@ export function project(
     }
     if ([29, 30, 31, 79].includes(id)) {
       const context = workspace.items.find(n => n.name === "Ngữ cảnh và hồ sơ");
-      const job = jobs.find(j => j.kind === "review" && j.id === d.activeReview);
-      const drafting = (id === 29 || id === 79) && !["sent","examined"].includes(d.reviewState);
-      const event = s.alarmEvents?.[id === 79 ? "05" : "03"];
-      const source = drafting
-        ? event && !event.clearedAt ? captureAlarm(event) : undefined
-        : job?.reviewDetail?.alarmSource;
       const first = context?.items?.find(n => n.y === 90);
       const title = id === 29 || id === 79 ? "Gắn cờ nghi nhiễu" : "Rà soát nhiễu";
       const heading = workspace.items.find(n => n.text === title);
@@ -1060,27 +1053,14 @@ export function project(
         heading.x = back.x + back.w + 20;
         workspace.items.splice(workspace.items.indexOf(heading), 0, back);
       }
-      if (first && id === 30) {
+      if (first) {
         first.name = "live:reviewSource";
         delete first.items;
-      } else if (first) {
-        const [heading, value] = textNodes(first);
-        if (heading && value) {
-          if (source) heading.text = "Trạm " + source.station + "   /   " + source.device;
-          else if (id !== 31) heading.text = alarmNames[id === 79 ? "05" : "03"];
-          value.text = source ? alarmSummary(source) : "Chưa có số đo được lưu";
-          heading.w = value.w = 605;
+        if (id === 31 && context?.items) {
+          // Staff details now flow below the source instead of using fixed slots.
+          context.items = context.items.filter(item =>
+            item.name !== "Người gắn cờ" && item.name !== "Kỹ sư kiểm tra");
         }
-      }
-      if (id !== 30 && source && context?.items) {
-        const lines = [
-          "Phát sinh   ·   " + clock(source.occurredAt) + "   ·   " + today(source.occurredAt),
-          "Mã cảnh báo   ·   " + source.id,
-        ];
-        lines.forEach((text,index) => context.items!.push({
-          x: 32, y: (id === 31 ? 500 : 382) + index * 50, w: 638, h: 42,
-          style: 130, text,
-        }));
       }
     }
     const nav = workspace.items.filter(c=>c.y===0 && c.h===64 && c.w===192 && c.x!==384).sort((a,b)=>a.x-b.x);
