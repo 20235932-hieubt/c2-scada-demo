@@ -1053,13 +1053,12 @@ export function project(
         ? event && !event.clearedAt ? captureAlarm(event) : undefined
         : job?.reviewDetail?.alarmSource;
       const first = context?.items?.find(n => n.y === 90);
-      if (id === 30) {
-        const heading = workspace.items.find(n => n.text === "Rà soát nhiễu");
-        if (heading) {
-          const back = {name:"live:reviewBack",x:heading.x,y:96,w:224,h:48,style:0};
-          heading.x = back.x + back.w + 20;
-          workspace.items.splice(workspace.items.indexOf(heading), 0, back);
-        }
+      const title = id === 29 || id === 79 ? "Gắn cờ nghi nhiễu" : "Rà soát nhiễu";
+      const heading = workspace.items.find(n => n.text === title);
+      if (heading) {
+        const back = {name:"live:reviewBack",x:heading.x,y:96,w:224,h:48,style:0};
+        heading.x = back.x + back.w + 20;
+        workspace.items.splice(workspace.items.indexOf(heading), 0, back);
       }
       if (first && id === 30) {
         first.name = "live:reviewSource";
