@@ -775,17 +775,7 @@ export function project(
       n.h === 470 &&
       n.items && (n.items.some((c) => c.text === "Vùng tham chiếu") || n.name === "Áp suất Bơm 02")
     ) {
-      n.items = [
-        {name:"live:signal",x:0,y:0,w:576,h:48,style:0}, ...n.items.slice(1,4),
-        {
-          name: "Xu hướng theo thời gian",
-          x: 0,
-          y: 60,
-          w: 886,
-          h: 410,
-          style: 59,
-        },
-      ];
+      n.items = [{name:"live:stationTrend",x:0,y:0,w:886,h:470,style:0}];
     }
     if (!n.text || n.name === "Giá trị") continue;
     if (id === 8) {

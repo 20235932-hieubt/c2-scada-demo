@@ -618,10 +618,49 @@ test("in-place signal and time range selection", async ({ page }) => {
   await page.goto("/#/1");
   await page.locator('[data-layer^="→s5 | C2"]').click();
   await page.getByLabel("Tín hiệu", {exact:true}).selectOption("Mực nước");
-  await page.getByRole("button", { name: "2 giờ", exact: true }).last().click();
-  await expect(
-    page.getByRole("img", { name: "Mực nước · 2 giờ" }),
-  ).toBeVisible();
+  const area = page.locator('[data-live="stationTrend"]');
+  const from = area.getByRole("button",{name:"Từ ngày giờ"});
+  const to = area.getByRole("button",{name:"Đến ngày giờ"});
+  await expect(area.getByRole("img")).toHaveAccessibleName("Mực nước · 30 phút");
+  await expect(area.getByRole("button",{name:/^(10 phút|30 phút|2 giờ|Tùy chỉnh)$/})).toHaveCount(0);
+  for (const width of [1920,1536,1366,1280,960,768]) {
+    await page.setViewportSize({width,height:Math.round(width*9/16)});
+    const geometry = await area.evaluate(el => {
+      const bounds = el.getBoundingClientRect();
+      const fields = Array.from(el.querySelectorAll("select,button[data-dropdown]"));
+      const boxes = fields.map(field => field.getBoundingClientRect());
+      const chart = el.querySelector("svg")!.getBoundingClientRect();
+      return {
+        count: fields.length,
+        fits: el.scrollHeight <= el.clientHeight+1 && el.scrollWidth <= el.clientWidth+1 &&
+          fields.every(field=>field.scrollWidth <= field.clientWidth+1 && field.scrollHeight <= field.clientHeight+1) &&
+          boxes.every(b=>b.left >= bounds.left-1 && b.right <= bounds.right+1 && b.bottom <= chart.top) &&
+          chart.bottom <= bounds.bottom+1 && chart.height > 0,
+        separate: boxes.every((a,i)=>boxes.slice(i+1).every(b=>a.right<=b.left || a.bottom<=b.top)),
+        aligned: Math.abs(boxes[1].top-boxes[2].top)<1 &&
+          (bounds.width<=560 || Math.abs(boxes[0].top-boxes[1].top)<1)
+      };
+    });
+    expect(geometry).toEqual({count:3,fits:true,separate:true,aligned:true});
+    await to.click();
+    const popup = area.getByRole("dialog");
+    await expect(popup.getByLabel("Giờ",{exact:true})).toBeVisible();
+    await expect.poll(()=>popup.evaluate(el=>{
+      const b=el.getBoundingClientRect();
+      return b.top>=0 && b.bottom<=innerHeight && b.left>=0 && b.right<=innerWidth;
+    })).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(popup).toBeHidden();
+  }
+  await from.click();
+  const popup = area.getByRole("dialog");
+  await popup.getByRole("button",{name:"Trước",exact:true}).click();
+  await popup.getByRole("button",{name:"1",exact:true}).click();
+  await popup.getByLabel("Giờ",{exact:true}).fill("22:26:30");
+  await page.keyboard.press("Escape");
+  await expect(from).toContainText("22:26:30");
+  await area.getByLabel("Tín hiệu",{exact:true}).selectOption("Lưu lượng");
+  await expect(area.getByRole("img")).toHaveAccessibleName(/Lưu lượng .*22:26:30/);
   await expect(page).toHaveURL(/\/81$/);
 });
 test("conclusion is available in another manager session and exported", async ({

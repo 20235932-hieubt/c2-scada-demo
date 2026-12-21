@@ -3,6 +3,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { readings } from "./stations";
 import { clock } from "./records";
 type Config = {
+  liveEnd?: number;
   period?: import("./trendWindow").TrendWindow;
   history?: import("./records").AlarmEvent[];
   station: string;
@@ -30,11 +31,13 @@ function LiveTrend({
 }) {
   const { station, range, signal, compact } = config;
   const [hover, select] = useState<number>();
-  const [time, advance] = useState(() => Date.now());
+  const [now, advance] = useState(() => Date.now());
   useEffect(() => {
+    if (config.liveEnd !== undefined) return;
     const timer = setInterval(() => advance(Date.now()), 10000);
     return () => clearInterval(timer);
-  }, []);
+  }, [config.liveEnd]);
+  const time = config.liveEnd ?? now;
   const span = range === "10 phút" ? 10 : range === "2 giờ" ? 120 : 30;
   const [bar, flow, level] = readings[station] || [];
   const water = signal === "Mực nước",

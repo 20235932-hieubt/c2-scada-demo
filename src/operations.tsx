@@ -1,6 +1,4 @@
 import { TrendRange } from "./TrendRange";
-import type { TrendWindow } from "./trendWindow";
-import rangeCss from "./TrendRange.module.css";
 import { canCreateFromStation } from "./stationAlarms";
 import { Dialog } from "./Dialog";
 import { stations, stationRoute, stationSignal, today, clock } from "./records";
@@ -285,8 +283,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
   const previousReview = useRef(w?.review);
   const priorCase = useRef({ id: shared?.active, status: w?.incident });
   const [detail, showDetail] = useState<string[] | import("./records").EventRow>();
-  const [period, setPeriod] = useState<TrendWindow>();
-  useEffect(() => { setPeriod(undefined); }, [station, id, user]);
   const trend = [1, 2, 3, 6, 7, 9, 12, 80, 81, 82, 83, 84].includes(id)
     ? {
         station,
@@ -297,8 +293,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
             : id === 9 || id === 12
               ? data["9Tín hiệu"] || "Áp suất Bơm 02"
               : stationSignal(station, data),
-        period,
-        history: shared?.alarmHistory,
         event: shared?.alarmEvents?.[station],
         compact: ![6, 7, 9, 12, 83].includes(id),
         clearedAt: shared?.alarmEvents?.[station]?.clearedAt,
@@ -1280,7 +1274,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           (v) => update({ "9Tín hiệu": v }),
         );
       if (["10 phút", "30 phút", "2 giờ"].includes(title))
-        { setPeriod(undefined); return update({ range: title }); }
+        return update({ range: title });
       if (tag?.match(/^t[1-6]$/) || tag === "9") {
         update({ "9Trạm": "Trạm " + station, station });
         return go(stationRoute(station,shared));
@@ -1618,7 +1612,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           .querySelector('[data-layer="Chỉ số"]')
           ?.scrollIntoView();
       if (["10 phút", "30 phút", "2 giờ"].includes(title))
-        { setPeriod(undefined); return update({ range: title }); }
+        return update({ range: title });
       if (id === 64 && (name === "Đóng" || name === "×")) return go(62);
 
       if (tag === "33" && !readField("Ý kiến trưởng ca").trim())
@@ -1742,15 +1736,10 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         Number(b.station==="03") - Number(a.station==="03") ||
         Number(a.station==="04") - Number(b.station==="04") ||
         b.occurredAt - a.occurredAt);
-    if(kind==="signal") return <div className={rangeCss.controls}><select aria-label="Tín hiệu" value={trend?.signal}
-      onChange={e=>update({["signal:"+station]:e.target.value})}>
-      {["Áp suất Bơm 01","Áp suất Bơm 02","Áp suất đường xả chung","Lưu lượng","Mực nước"].map(v=><option key={v}>{v}</option>)}
-    </select>
-      <TrendRange period={period} range={trend?.range ?? "30 phút"} apply={value => {
-        setPeriod(value);
-        if (!value) update({range:"30 phút"});
-      }} />
-    </div>;
+    if (kind === "stationTrend" && trend) return (
+      <TrendRange key={user + ":" + station} config={trend}
+        onSignal={signal => update({["signal:"+station]:signal})} />
+    );
     if (kind === "leadHandovers" || kind === "leadReviews") {
       const reviews = kind === "leadReviews";
       if (!profile || !canView(profile.role, reviews ? 91 : 90)) return null;
@@ -1852,7 +1841,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     renderLive,
     source: scene,
     viewId: id,
-    data: period ? {...data, range:"Tùy chỉnh"} as Values : data,
+    data,
     shared,
     overview: auth.overview,
     jobs: w?.jobs,
