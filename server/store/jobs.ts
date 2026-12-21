@@ -5,10 +5,11 @@ import type {
   ResponseState,
   EventRow,
 } from "../../src/records.ts";
-import { pumpKey, titles } from "../../src/records.ts";
+import { captureAlarm, pumpKey, titles, type AlarmSource } from "../../src/records.ts";
 import { Shift } from "../shift.ts";
 type Fields = Record<string, string>;
 export type Work = {
+  alarmSource?: AlarmSource;
   kind: Job["kind"];
   id: string;
   state: Pick<
@@ -110,7 +111,7 @@ export function summarize(j: Work, p: Profile): Job {
       status,
       reviewDetail: accessible(p,j) ? {
         id, station: f.revStation, actor: f.revBy, status,
-        at: Number(f.revAt) || 0, reason: f.revReason || "",
+        at: Number(f.revAt) || 0, reason: f.revReason || "", alarmSource: j.alarmSource,
         engineer: f.revEngineer, lead: f.revLead,
         evidence: f.revEvidence, conclusion: f.revConclusion, reply: f.revReply,
       } : undefined,
@@ -300,6 +301,12 @@ export function changeJob(
   }
   if (a === "inspect") x.revMore = "";
   const job = snapshot(kind, state);
+  if (a === "review") {
+    const event = d.alarmEvents?.[f.station];
+    if (f.alarmId && (!event || event.id !== f.alarmId || event.clearedAt))
+      return "Cảnh báo nguồn đã thay đổi. Mở lại chi tiết.";
+    if (event && !event.clearedAt) job.alarmSource = captureAlarm(event);
+  }
   if (a === "request" && x.reqApprover) detail = "Người duyệt: " + x.reqApprover + " · " + detail;
   if (a === "confirm") {
     job.due = now + 2400;

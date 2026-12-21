@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Profile } from "./access";
 import type { Ticket } from "./records";
-import { clock, today } from "./records";
+import { alarmSummary, clock, today } from "./records";
 import { matches } from "./analytics";
 import css from "./RequestWorkspace.module.css";
 
@@ -137,6 +137,10 @@ export function IncidentInfo({ticket:t}:{ticket:Ticket}) {
       <dt>Thời gian lập</dt><dd>{timestamp(t.at)}</dd>
       <dt>Người lập</dt><dd>{t.owner}</dd>
       <dt>Nguồn</dt><dd>{t.alarmId || t.command || t.review || "Lập trực tiếp"}</dd>
+      {t.alarmSource && <>
+        {t.review && <><dt>Mã cảnh báo</dt><dd>{t.alarmSource.id}</dd></>}
+        <dt>Cảnh báo nguồn</dt><dd>{alarmSummary(t.alarmSource)}</dd>
+      </>}
     </dl>
     <h3>Mô tả sự cố</h3><p>{t.description}</p>
     {t.followUp && <><h3>Cần theo dõi</h3><p>{t.followUp}</p></>}

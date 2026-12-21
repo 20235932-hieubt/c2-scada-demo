@@ -370,7 +370,14 @@ test("new duty requires acceptance and preserves named decisions and old assigne
 test("a supervisor can turn an engineer repair proposal into exactly one linked ticket", () => {
   const l = new Ledger(""),
     engineer = actor("bao", "engineer");
-  l.apply(owner, "review", "", { station: "05", reason: "Kiểm tra" });
+  const event = l.data.alarmEvents!["05"];
+  event.reading = "2,91 m";
+  const source = {id:event.id, device:event.device, station:"05", name:"Mực nước cao",
+    occurredAt:event.occurredAt, reading:"2,91 m"};
+  expect(l.apply(owner, "review", "", {station:"05", alarmId:"old",reason:"Kiểm tra"})).toBeTruthy();
+  l.apply(owner, "review", "", { station: "05", alarmId:event.id, reason: "Kiểm tra" });
+  l.data.alarmEvents!["05"] = {...event, id:"next", reading:"3,1 m"};
+  expect(l.inbox(engineer).jobs?.find(j=>j.kind==="review")?.reviewDetail?.alarmSource).toEqual(source);
   l.apply(engineer, "inspect", "ha", {
     evidence: "Bất thường",
     proposal: "repair",
@@ -385,6 +392,10 @@ test("a supervisor can turn an engineer repair proposal into exactly one linked 
   expect(l.data.tickets.filter((t) => t.review === review)).toHaveLength(1);
   expect(l.data.tickets[0].supervisor).toBe("ha");
   expect(l.data.tickets[0].description).toContain("Bất thường");
+  expect(l.data.tickets[0].alarmSource).toEqual(source);
+  expect(l.data.tickets[0].occurredAt).toBe(source.occurredAt);
+  expect(l.inbox(owner).jobs?.find(j=>j.id===review)?.reviewDetail?.alarmSource).toEqual(source);
+  expect(l.inbox(deputy).shared.leadView?.reviews.find(r=>r.id===review)?.alarmSource).toEqual(source);
 });
 test("timeout cannot be closed prematurely, unavailable readings keep lock, verification persists", () => {
   const dir = mkdtempSync(join(tmpdir(), "c2-readback-")),
@@ -580,6 +591,7 @@ test("a linked alarm stays active until every linked incident is verified", () =
     alarmId: event.id,
     occurredAt: event.occurredAt,
     device: event.device,
+    alarmSource: { id:event.id, reading:"6,2 bar", name:"Áp suất cao", occurredAt:event.occurredAt },
   });
   for (const ticket of ["INC-103", "INC-104"]) {
     expect(l.apply(lead, "selectTicket", "", { ticket })).toBeUndefined();

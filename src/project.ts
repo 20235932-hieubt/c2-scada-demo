@@ -11,6 +11,8 @@ import {
   stations,
   stationSignal,
   alarmNames,
+  alarmSummary,
+  captureAlarm,
   type Shared,
   type Job,
   type Overview,
@@ -848,13 +850,11 @@ export function project(
           : d.createCommand
             ? "Lệnh chưa xác minh"
             : alarmNames[d.createStation] || "Ghi nhận tại trạm";
-      if (unlinked && ["6,2 bar", "2,8 m"].includes(n.text)) n.text = "—";
-      if (
-        (n.text === "6,2 bar" && d.createStation !== "03") ||
-        (n.text === "6,2 bar" && d.createCommand)
-      ) {
-        n.text = d.createCommand || "—";
-        n.w = 360;
+      if (["6,2 bar", "2,8 m"].includes(n.text)) {
+        const event = s.alarmEvents?.[d.createStation];
+        n.text = d.createCommand || (!unlinked && event && (!d.createAlarm || event.id === d.createAlarm)
+          ? captureAlarm(event).reading : undefined) || "—";
+        n.w = 590;
       }
       if (n.text.includes("13/12/2026") && n.text.includes("·")) {
         const source = s.alarmEvents?.[d.createStation];
@@ -1051,6 +1051,43 @@ export function project(
     }
   }
   if (workspace?.items) {
+    if ([18,78].includes(id) && !d.createCommand && d.createAlarm) {
+      const source = workspace.items.find(n => n.name === "Nguồn sự cố");
+      const alarm = s.alarmEvents?.[d.createStation];
+      if (alarm && !alarm.clearedAt && alarm.id === d.createAlarm) {
+        source?.items?.push({x:32,y:604,w:636,h:64,style:130,text:"Mã cảnh báo   ·   " + alarm.id});
+      }
+    }
+    if ([29, 30, 31, 79].includes(id)) {
+      const context = workspace.items.find(n => n.name === "Ngữ cảnh và hồ sơ");
+      const job = jobs.find(j => j.kind === "review" && j.id === d.activeReview);
+      const drafting = (id === 29 || id === 79) && !["sent","examined"].includes(d.reviewState);
+      const event = s.alarmEvents?.[id === 79 ? "05" : "03"];
+      const source = drafting
+        ? event && !event.clearedAt ? captureAlarm(event) : undefined
+        : job?.reviewDetail?.alarmSource;
+      const first = context?.items?.find(n => n.y === 90);
+      if (first && id !== 30) {
+        const [heading, value] = textNodes(first);
+        if (heading && value) {
+          if (source) heading.text = "Trạm " + source.station + "   /   " + source.device;
+          else if (id !== 31) heading.text = alarmNames[id === 79 ? "05" : "03"];
+          value.text = source ? alarmSummary(source) : "Chưa có số đo được lưu";
+          heading.w = value.w = 605;
+        }
+      }
+      if (source && context?.items) {
+        const lines = [
+          ...(id === 30 ? [alarmSummary(source)] : []),
+          "Phát sinh   ·   " + clock(source.occurredAt) + "   ·   " + today(source.occurredAt),
+          "Mã cảnh báo   ·   " + source.id,
+        ];
+        lines.forEach((text,index) => context.items!.push({
+          x: 32, y: (id === 31 ? 500 : 382) + index * 50, w: 638, h: 42,
+          style: index === 0 && id === 30 ? 183 : 130, text,
+        }));
+      }
+    }
     const nav = workspace.items.filter(c=>c.y===0 && c.h===64 && c.w===192 && c.x!==384).sort((a,b)=>a.x-b.x);
     workspace.items = workspace.items.filter(c=>
       !(c.y===0 && c.h===64 && c.x===384) &&

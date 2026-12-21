@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { clock, today, type Job, type Shared, type LeadReview } from "./records";
+import { alarmSummary, clock, today, type Job, type Shared, type LeadReview } from "./records";
 import css from "./LeadOverview.module.css";
 
 function when(at: number) {
@@ -23,7 +23,11 @@ export function LeadOverview({ reviews, view, jobs, open, initialReview }: {
     id: r.id, at: r.at, title: "Trạm " + r.station + " · Người gắn cờ: " + r.actor,
     status: r.status, done: r.status === "Đã phản hồi",
     summary: r.reason, fields: [
-      ["Người gắn cờ", r.actor], ["Lý do nghi nhiễu", r.reason],
+      ["Người gắn cờ", r.actor],
+      ["Cảnh báo nguồn", r.alarmSource && [r.alarmSource.device, alarmSummary(r.alarmSource)].join(" · ")],
+      ["Phát sinh", r.alarmSource && when(r.alarmSource.occurredAt)],
+      ["Mã cảnh báo", r.alarmSource?.id],
+      ["Lý do nghi nhiễu", r.reason],
       ["Kỹ sư kiểm tra", r.engineer], ["Bằng chứng", r.evidence],
       ["Kết luận kiểm tra", r.conclusion], ["Trưởng ca xem xét", r.lead],
       ["Phản hồi", r.reply], ["Sự cố liên quan", r.ticket],

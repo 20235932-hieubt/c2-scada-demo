@@ -1661,6 +1661,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           await permit("review", undefined, {
             reason: readField("Lý do nghi nhiễu"),
             station: id === 79 ? "05" : "03",
+            alarmId: shared?.alarmEvents?.[id === 79 ? "05" : "03"]?.id || "",
           })
         )
           notify("Đã gửi rà soát. Chờ kỹ sư kiểm tra.");

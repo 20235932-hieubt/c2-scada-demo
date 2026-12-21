@@ -21,7 +21,16 @@ export type Receipt = {
   open: string[];
   alarms: string[];
 };
+export type AlarmSource = {
+  id: string;
+  station: string;
+  device: string;
+  occurredAt: number;
+  name: string;
+  reading?: string;
+};
 export type AlarmEvent = {
+  reading?: string;
   id: string;
   station: string;
   device: string;
@@ -31,6 +40,7 @@ export type AlarmEvent = {
   acknowledgedAt?: number;
 };
 export type Ticket = {
+  alarmSource?: AlarmSource;
   alarmId?: string;
   occurredAt?: number;
   review?: string;
@@ -87,6 +97,7 @@ export const scenarios = {
   pair: "Tạo hai sự cố chờ tiếp nhận tại trạm 04 và 05",
 };
 export type LeadReview = {
+  alarmSource?: AlarmSource;
   id: string;
   station: string;
   actor: string;
@@ -196,6 +207,21 @@ export const alarmNames: Record<string, string> = {
   "05": "Mực nước cao",
   "04": "Mất kết nối",
 };
+
+// The two simulated sensors have fixed readings. PLC loss has no numeric value.
+export function demoReading(station: string) {
+  return station === "05" ? "2,8 m" : station === "03" ? "6,2 bar" : undefined;
+}
+
+export function captureAlarm(event: AlarmEvent): AlarmSource {
+  const { id, station, device, occurredAt } = event;
+  return { id, station, device, occurredAt, name: alarmNames[station],
+    reading: event.reading ?? demoReading(station) };
+}
+
+export function alarmSummary(source: AlarmSource) {
+  return [source.name, source.reading].filter(Boolean).join(" · ");
+}
 
 export const stations: Record<number, string> = {
   1: "01",

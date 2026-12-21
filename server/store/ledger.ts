@@ -37,6 +37,8 @@ import {
   titles,
   clock,
   alarmNames,
+  captureAlarm,
+  demoReading,
   scenarios,
   pumpKey,
 } from "../../src/records.ts";
@@ -119,7 +121,7 @@ export class Ledger {
         const source = d.alarmEvents?.[station];
         if (!source) continue;
         const alarmId = "AL-" + station + "-" + now + "-" + version;
-        Object.assign(source, { id: alarmId, occurredAt: now });
+        Object.assign(source, { id: alarmId, occurredAt: now, reading: demoReading(station) });
         delete source.clearedAt;
         delete d.ack[station];
         if (scenario === "pair") {
@@ -130,6 +132,7 @@ export class Ledger {
             station,
             device: source.device,
             alarmId,
+            alarmSource: captureAlarm(source),
             occurredAt: now,
             at: now,
             description: alarmNames[station],
@@ -262,12 +265,14 @@ export class Ledger {
             device,
             id: "AL-" + station + "-" + start,
             occurredAt: start - age,
+            reading: demoReading(station),
           },
         ]),
       );
       this.data.tickets.push({
         id: "INC-103",
         alarmId: this.data.alarmEvents["03"].id,
+        alarmSource: captureAlarm(this.data.alarmEvents["03"]),
         occurredAt: this.data.alarmEvents["03"].occurredAt,
         device: "Bơm 02",
         station: "03",
@@ -282,6 +287,7 @@ export class Ledger {
       this.data.tickets.push({
         id: "INC-102",
         alarmId: this.data.alarmEvents["05"].id,
+        alarmSource: captureAlarm(this.data.alarmEvents["05"]),
         occurredAt: this.data.alarmEvents["05"].occurredAt,
         device: "Cảm biến mức",
         station: "05",
@@ -388,7 +394,7 @@ export class Ledger {
     for (const { station, device } of demoAlarms) {
       if (events[station]) continue;
       const id = "AL-" + station + "-demo-" + now;
-      events[station] = { station, device, id, occurredAt: now };
+      events[station] = { station, device, id, occurredAt: now, reading: demoReading(station) };
       delete data.ack[station];
       this.log({ at: now, actor: "Mô phỏng", station, action: "Phát sinh cảnh báo",
         ref: id, result: alarmNames[station], detail: device });
@@ -572,7 +578,7 @@ export class Ledger {
         id: j.id, station: f.revStation, actor: f.revBy, at: Number(f.revAt) || 0,
         reason: f.revReason, status: summarize(j, p).status, engineer: f.revEngineer,
         lead: f.revLead, evidence: f.revEvidence, conclusion: f.revConclusion,
-        reply: f.revReply, ticket: f.revTicket,
+        reply: f.revReply, ticket: f.revTicket, alarmSource: j.alarmSource,
       };
     });
     return { handovers, reviews };
@@ -727,7 +733,7 @@ export class Ledger {
         if (previous && !previous.clearedAt) return "Trạm này đang có cảnh báo.";
         if (previous) (data.alarmHistory ??= []).push(previous);
         const at = Date.now(), ref = "AL-"+station+"-demo-"+at+"-"+data.version;
-        events[station] = {id:ref, station, device, occurredAt:at};
+        events[station] = {id:ref, station, device, occurredAt:at, reading:demoReading(station)};
         delete data.ack[station];
         this.log({at, actor:p.name, station, action:titles.demoAlarm, ref,
           result:alarmNames[station], detail:device});
@@ -909,9 +915,11 @@ export class Ledger {
           const ticket: Ticket = {
             id: this.nextId(),
             review: j.id,
+            alarmSource: j.alarmSource,
+            occurredAt: j.alarmSource?.occurredAt,
             station: rev.revStation,
             supervisor: p.user,
-            device: rev.revStation === "05" ? "Cảm biến mức" : "Bơm 02",
+            device: j.alarmSource?.device ?? (rev.revStation === "05" ? "Cảm biến mức" : "Bơm 02"),
             owner: p.name,
             description: [
               j.id,
@@ -1164,6 +1172,7 @@ export class Ledger {
             return "Cảnh báo nguồn đã thay đổi. Mở lại chi tiết.";
           delete alarm.recoverAt;
           ticket.alarmId = alarm.id;
+          ticket.alarmSource = captureAlarm(alarm);
           ticket.occurredAt = alarm.occurredAt;
           ticket.device = alarm.device;
         }
