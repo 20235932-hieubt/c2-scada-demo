@@ -654,3 +654,87 @@
 .stage[data-dark="yes"] [data-layer="→16 | Xóa bộ lọc"] > .copy {
   color: var(--c2-info) !important;
 }
+
+/* Station, request, incident, shift and journal dropdowns. */
+.stage {
+  --dropdown-face: var(--ce9ebed);
+  --dropdown-ink: var(--c245d83);
+  --dropdown-hover: var(--cdae0e3);
+  --dropdown-menu: var(--cf2f3f4);
+}
+.stage[data-display] select,
+.stage[data-display] .live select,
+.stage[data-display] select option {
+  background-color: var(--dropdown-face);
+  color: var(--dropdown-ink);
+}
+.stage[data-display] select:enabled:is(:hover, :focus-visible),
+.stage[data-display] select option:checked {
+  background-color: var(--dropdown-hover);
+  border-color: var(--dropdown-ink);
+}
+.stage[data-display] select:disabled,
+.stage[data-display] select option:disabled {
+  color: var(--c4d5358);
+  cursor: not-allowed;
+}
+@supports (appearance: base-select) {
+  .stage select:not([multiple]):not([size]),
+  .stage select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+  .stage select::picker(select) {
+    background: var(--dropdown-menu);
+    color: var(--dropdown-ink);
+    border: 1px solid var(--ca8adb1);
+    border-radius: 6px;
+    padding: 4px;
+    max-height: 55vh;
+    box-shadow: 0 5px 14px #0a1c2929;
+  }
+  .stage select::picker-icon { color: currentColor; }
+  .stage[data-display] select option {
+    background-color: var(--dropdown-menu);
+    padding: .5em .75em;
+    border-radius: 4px;
+  }
+  .stage[data-display] select option:enabled:is(:hover,:focus,:checked) {
+    background-color: var(--dropdown-hover);
+    color: var(--dropdown-ink);
+  }
+}
+.stage .popup:not([data-calendar="true"]) {
+  background-color: var(--dropdown-menu);
+  color: var(--dropdown-ink);
+}
+.stage[data-display] .popup:not([data-calendar="true"]) button:not(:disabled) {
+  color: var(--dropdown-ink);
+}
+.stage .popup:not([data-calendar="true"]) button:is(:hover,:focus-visible,[aria-pressed="true"]) {
+  background-color: var(--dropdown-hover);
+}
+
+/* Exported frames carry inline paint, including the value and chevron. */
+.stage .cell:is([data-layer="Trạm"],[data-layer="Người thực hiện"],
+  [data-layer="Ca trực"],[data-layer="Trưởng ca tiếp nhận"],
+  [data-layer="Trưởng ca xem xét"],[data-layer^="Người tiếp nhận /"],
+  [data-layer="Lọc / Trạm"],[data-layer="Lọc / Thời gian"],
+  [data-layer="Lọc / Trạng thái"],[data-layer="Lọc / Người lập"],
+  [data-layer^="Trường /"]:not([data-layer*="/20"])):has(> .copy) {
+  background-color: var(--dropdown-face) !important;
+  color: var(--dropdown-ink);
+  & > .copy { color: var(--dropdown-ink) !important; }
+  &:is(:hover,:focus-visible,[aria-expanded="true"]) {
+    background-color: var(--dropdown-hover) !important;
+  }
+}
+.stage [data-layer^="Danh sách /"] [data-layer^="Chọn /"] .copy {
+  color: var(--dropdown-ink) !important;
+}
+.stage [data-layer^="Danh sách /"] {
+  background-color: var(--dropdown-menu) !important;
+}
+.stage [data-layer^="Danh sách /"] [data-layer="Đang chọn"],
+.stage [data-layer^="Danh sách /"] [data-layer^="Chọn /"]:is(:hover,:focus-visible) {
+  background-color: var(--dropdown-hover) !important;
+}
