@@ -1413,7 +1413,11 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         return;
       }
       if (tag === "24") {
-        if (await permit("receive")) go(24);
+        const receipt = f.shiftId;
+        if (receipt && await permit("receive")) {
+          update({ receipt, recipient: "" });
+          go(64);
+        }
         return;
       }
       if (name === "Gửi sự cố") {
@@ -1437,7 +1441,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         return;
       }
       if (name === "Bàn giao hiện tại" && w.shift === "accepted")
-        return go(w.incident === "done" ? 65 : 63);
+        return go(destination(profile.role, w, 21));
       if (name.startsWith("Người tiếp nhận /"))
         return menu(
           ["An", "Vân", "Cường"].filter((v) => v !== profile.name),

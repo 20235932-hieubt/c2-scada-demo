@@ -424,11 +424,11 @@ test("handover only to designated recipient", async ({ page }) => {
   await sign(page, "an");
   await page.goto("/#/23");
   await page.getByRole("button", { name: "Xác nhận nhận ca" }).click();
-  await expect(page).toHaveURL(/24$/);
-  await page
-    .getByRole("button", { name: "Lịch sử bàn giao", exact: true })
-    .last()
-    .click();
+  await expect(page).toHaveURL(/64$/);
+  const slip = page.locator('[data-layer="Phiếu đã lưu"]');
+  await expect(slip).toContainText(/Phiếu bàn giao.*SH-109/);
+  await slip.getByRole("button", { name: "Đóng", exact: true }).click();
+  await expect(page).toHaveURL(/62$/);
   await page
     .locator('[data-layer="SH-109"]')
     .getByRole("button", { name: "Xem chi tiết" })
@@ -437,7 +437,14 @@ test("handover only to designated recipient", async ({ page }) => {
   await expect(page.locator('[data-layer="Phiếu đã lưu"]')).toContainText(
     "Cường",
   );
-  await expect(page.locator('[data-layer="Phiếu đã lưu"]')).toContainText("An");
+  await expect(slip).toContainText("An");
+  await slip.getByRole("button", { name: "Đóng", exact: true }).click();
+  await page.getByRole("button", { name: "Bàn giao hiện tại", exact: true }).last().click();
+  await expect(page).toHaveURL(/21$/);
+  await page.getByRole("button", { name: "Chọn người tiếp nhận", exact: true }).last().click();
+  await page.getByRole("button", { name: "Vân", exact: true }).last().click();
+  await expect(page).toHaveURL(/22$/);
+  await expect(page.getByRole("button", { name: "Gửi bàn giao", exact: true }).last()).toBeEnabled();
 });
 test("review role separation", async ({ page }) => {
   for (const [user, id, name] of [

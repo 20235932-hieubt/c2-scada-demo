@@ -42,11 +42,9 @@ export function destination(role: Role, w: Inbox, id: number) {
   if (id === 21 && role === "operator")
     return w.shift === "incoming"
       ? 23
-      : w.shift === "accepted"
-        ? 24
-        : w.shift === "sent" || w.shift === "delivered"
-          ? 22
-          : 21;
+      : w.shift === "sent" || w.shift === "delivered"
+        ? 22
+        : 21;
   return id;
 }
 export function visible(role: Role, w: Inbox, id: number) {
