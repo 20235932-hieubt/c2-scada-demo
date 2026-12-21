@@ -1089,16 +1089,23 @@ test("only the on-duty demo lead can replay a recovered alarm without replacing 
   expect(l.apply(lead,"demoAlarm","",fields)).toBeTruthy();
 });
 
-test("handover history distinguishes pending and withdrawn slips from receipts",()=>{
+test("handover history distinguishes pending and withdrawn slips from receipts",async ()=>{
+  const {load,flatten}=await import("../src/model");
+  const {project}=await import("../src/project");
   const l=new Ledger("");
   const sender={...owner,name:"Cường"}, recipient={...other,name:"Vân"};
   const rows=(p:Profile)=>l.inbox(p).shared.handoverHistory!;
   expect(l.apply(sender,"handover","van",{note:"Theo dõi"})).toBeUndefined();
   const handover=rows(sender)[0].id;
   expect(rows(recipient)[0].pending).toBe(true);
+  const snapshot=structuredClone(rows(recipient)[0]);
+  const detail=async () => flatten(project(await load(64),64,{receipt:handover},l.inbox(recipient).shared))
+    .map(n=>n.text);
+  expect(await detail()).toEqual(expect.arrayContaining(["Chờ nhận","Theo dõi",...snapshot.alarms,...snapshot.open]));
   expect(l.apply(sender,"withdraw","",{handover})).toBeUndefined();
   expect(rows(sender)).toHaveLength(1);
   expect(rows(recipient)[0].withdrawn).toBe(true);
+  expect(await detail()).toEqual(expect.arrayContaining(["Đã thu hồi","Theo dõi",...snapshot.alarms,...snapshot.open]));
   expect(l.inbox(lead).shared.leadView!.handovers[0].withdrawn).toBe(true);
   expect(rows(actor("an","operator"))).toHaveLength(0);
   expect(l.data.received).toHaveLength(0);

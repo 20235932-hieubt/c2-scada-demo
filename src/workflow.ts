@@ -53,7 +53,7 @@ export function visible(role: Role, w: Inbox, id: number) {
   if (!canView(role, id)) return false;
   if ([17, 19, 20, 74, 75, 76, 77].includes(id) && w.shared && !w.shared.active)
     return false;
-  if (id === 64) return !!w.shared?.received.length;
+  if (id === 64) return !!w.shared?.handoverHistory?.length || !!w.shared?.received.length;
   if (id === 55) return !["approved", "waiting"].includes(w.request);
   if (id === 21 || id === 22)
     return w.shift !== "incoming" && !(id === 21 && w.shift === "sent");

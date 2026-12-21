@@ -35,6 +35,7 @@ import {
   type Ticket,
   type EventRow,
   titles,
+  clock,
   alarmNames,
   scenarios,
   pumpKey,
@@ -503,30 +504,60 @@ export class Ledger {
       ].join(" · "),
     );
   }
+  private handoverContents() {
+    const d = this.data;
+    const alarm = Object.values(d.alarmEvents ?? {})
+      .filter(e => !e.clearedAt)
+      .map(e => {
+        const ack = d.ack[e.station];
+        return [
+          "Trạm " + e.station, e.device, alarmNames[e.station], clock(e.occurredAt),
+          e.recoverAt ? "Chờ phục hồi" : ack ? "Đã nhận bởi " + ack.by : "Chưa nhận",
+        ].join(" · ");
+      });
+    const open = d.tickets
+      .filter((t) => t.status !== statuses.done)
+      .map((t) =>
+        [
+          t.id,
+          "Trạm " + t.station,
+          t.device || alarmNames[t.station],
+          t.description,
+          t.status,
+          t.worker.split(" ")[0],
+          t.command,
+          t.followUp,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      );
+    return { alarms: alarm, open: [...open, ...this.workLines()] };
+  }
   private handoverHistory(operator?: Profile) {
-    const rows = this.data.received.filter(r => !operator ||
+    const saved = [...this.data.received, ...(this.data.handoverHistory ?? [])];
+    const rows = saved.filter(r => !operator ||
       (r.senderId ? r.senderId === operator.user : r.sender === operator.name) ||
       (r.recipientId ? r.recipientId === operator.user : r.recipient === operator.name));
-    const seen = new Set(this.data.received.map(r => r.id));
+    const seen = new Set(saved.map(r => r.id));
     for (const entry of this.data.logs) {
       if (entry.action !== titles.withdraw || seen.has(entry.ref) || !/^SH-\d+$/.test(entry.ref)) continue;
       const [sender, recipient] = entry.detail.split(" → ");
       if (!sender || !recipient || (operator && sender !== operator.name && recipient !== operator.name)) continue;
       seen.add(entry.ref);
-      rows.push({id:entry.ref, sender, recipient, at:entry.at, withdrawn:true, note:"", alarms:[], open:[]});
+      rows.push({id:entry.ref, sender, recipient, at:entry.at, withdrawn:true, snapshotMissing:true, note:"", alarms:[], open:[]});
     }
     const s = this.shift, f = s.fields;
     if (s.recipient && !s.accepted && f.shiftId && !seen.has(f.shiftId) &&
         (!operator || s.sender === operator.user || s.recipient === operator.user)) {
       rows.push({id:f.shiftId, sender:f.shiftFrom, recipient:f.shiftTo, at:Number(f.shiftTime),
-        note:f.shiftNote, pending:true, alarms:[], open:[]});
+        note:f.shiftNote, pending:true, snapshotMissing:true, alarms:[], open:[]});
     }
     return rows.sort((a,b)=>b.at-a.at);
   }
   private leadView(p: Profile): NonNullable<Shared["leadView"]> {
     const handovers = this.handoverHistory();
     const pending = handovers.find(r=>r.pending);
-    if (pending) {
+    if (pending?.snapshotMissing) {
       pending.alarms = Object.values(this.data.alarmEvents ?? {}).filter(e => !e.clearedAt)
         .map(e => "Trạm " + e.station + " · " + alarmNames[e.station]);
       pending.open = [
@@ -807,6 +838,17 @@ export class Ledger {
           return "Phiếu đã thay đổi hoặc đã được nhận.";
         ref = x.shiftId;
         detail = x.shiftFrom + " → " + x.shiftTo;
+        const saved = (d.handoverHistory ??= []);
+        const sent = saved.find(r => r.id === ref);
+        if (sent) {
+          Object.assign(sent, { pending: false, withdrawn: true, at: now });
+        } else {
+          saved.unshift({
+            id: ref, senderId: s.sender, recipientId: s.recipient,
+            sender: x.shiftFrom, recipient: x.shiftTo, note: x.shiftNote,
+            at: now, withdrawn: true, snapshotMissing: true, alarms: [], open: [],
+          });
+        }
         s.sender = "";
         s.recipient = "";
         for (const k of Object.keys(x)) if (k.startsWith("shift")) delete x[k];
@@ -1137,6 +1179,7 @@ export class Ledger {
           Math.max(
             d.handoverSeq || 0,
             108 + d.received.length,
+            ...(d.handoverHistory ?? []).map(r => Number(r.id.slice(3))),
             ...d.logs
               .filter((e) => /^SH-\d+$/.test(e.ref))
               .map((e) => Number(e.ref.slice(3))),
@@ -1179,32 +1222,7 @@ export class Ledger {
       if (a === "receive") {
         ref = x.shiftId;
         d.onShift = p.name;
-        const alarm = Object.entries(alarmNames)
-          .filter(([code]) => d.alarmEvents?.[code] && !d.alarmEvents[code].clearedAt)
-          .map(
-            ([code, name]) =>
-              "Trạm " +
-              code +
-              " · " +
-              name +
-              " · " +
-              (d.ack[code] ? "Đã nhận bởi " + d.ack[code].by : "Chưa nhận"),
-          );
-        const open = d.tickets
-          .filter((t) => t.status !== statuses.done)
-          .map((t) =>
-            [
-              t.id,
-              "Trạm " + t.station,
-              t.device || alarmNames[t.station],
-              t.status,
-              t.worker.split(" ")[0],
-              t.command,
-              t.followUp,
-            ]
-              .filter(Boolean)
-              .join(" · "),
-          );
+        d.handoverHistory = d.handoverHistory?.filter(r => r.id !== ref);
         d.received.unshift({
           id: ref,
           senderId: s.sender,
@@ -1213,13 +1231,17 @@ export class Ledger {
           recipient: p.name,
           note: x.shiftNote,
           at: now,
-          open: [...open, ...this.workLines()],
-          alarms: alarm,
+          ...this.handoverContents(),
         });
       }
       if (a === "handover") {
         ref = x.shiftId;
         detail = x.shiftFrom + " → " + x.shiftTo;
+        (d.handoverHistory ??= []).unshift({
+          id: ref, senderId: s.sender, recipientId: s.recipient,
+          sender: x.shiftFrom, recipient: x.shiftTo, note: x.shiftNote,
+          at: now, pending: true, ...this.handoverContents(),
+        });
       }
       this.log({
         at: now,

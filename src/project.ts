@@ -271,9 +271,28 @@ function receipts(n: Item, d: Values, s: Shared) {
       ];
   }
   if (n.name === "Phiếu đã lưu") {
-    const r = s.received.find((x) => x.id === d.receipt) ?? s.received[0];
-    if (!r) return;
+    const r = d.receipt ? history.find(x => x.id === d.receipt) : history[0];
+    if (!r) {
+      n.items = (n.items || []).filter(c => c.name === "Đóng" || c.name === "×");
+      n.items.push({ x:42, y:48, w:900, h:50, style:251, text:"Không tìm thấy phiếu bàn giao." });
+      return;
+    }
+    const sent = r.pending || r.withdrawn;
+    const rowsFor = (text: string, width: number) =>
+      text.split("\n").reduce((sum,line) => sum + Math.max(1, Math.ceil(line.length / width)), 0);
     for (const c of n.items || []) {
+      if (sent && c.name === "Đã nhận ca") {
+        c.items = [{x:0,y:4,w:154,h:28,style:8,text:r.withdrawn ? "Đã thu hồi" : "Chờ nhận"}];
+        c.style = 59;
+      }
+      if (sent && c.text === "Thời điểm nhận") {
+        c.text = r.withdrawn ? "Thời điểm thu hồi" : "Thời điểm gửi";
+        c.w = 350;
+      }
+      if (sent && c.text?.startsWith("Nội dung tại thời điểm")) {
+        c.text = r.snapshotMissing ? "Chỉ đọc" : "Nội dung tại thời điểm gửi   ·   Chỉ đọc";
+        c.w = 760;
+      }
       if (c.text?.includes("SH-108")) c.text = c.text.replace("SH-108", r.id);
       if (c.y === 168) {
         c.text =
@@ -285,15 +304,25 @@ function receipts(n: Item, d: Values, s: Shared) {
         c.w = 355;
       }
       if (c.y === 630) {
-        c.text = r.note || "—";
+        const note = r.note || (r.snapshotMissing && r.withdrawn ? "Không có ghi chú đã lưu" : "—");
+        c.items = [{x:0,y:0,w:c.w-20,h:32*rowsFor(note,90),text:note,style:c.style}];
+        delete c.text;
+        c.name = "Vùng cuộn / Ghi chú phiếu";
+        c.style = 59;
         c.h = 82;
       }
       if (c.name === "Sự cố khi nhận" || c.name === "Cảnh báo khi nhận") {
         const lines = c.name.startsWith("Sự cố") ? r.open : r.alarms;
         if (c.name.startsWith("Sự cố")) {
-          c.items![0].text = "Việc mở khi nhận";
+          c.items![0].text = sent ? "Việc mở khi gửi" : "Việc mở khi nhận";
           c.items![0].w = 480;
         }
+        if (sent && c.name === "Cảnh báo khi nhận") {
+          c.items![0].text = "Cảnh báo khi gửi";
+          c.items![0].w = 480;
+        }
+        let top = 0;
+        const empty = r.snapshotMissing ? "Phiếu cũ chưa lưu danh sách này." : "Không có";
         c.items = [
           c.items![0],
           {
@@ -303,14 +332,12 @@ function receipts(n: Item, d: Values, s: Shared) {
             h: 210,
             style: 59,
             name: "Vùng cuộn / Nội dung",
-            items: (lines.length ? lines : ["Không có"]).map((text, i) => ({
-              x: 0,
-              y: i * 98,
-              w: 554,
-              h: 94,
-              text,
-              style: 130,
-            })),
+            items: (lines.length ? lines : [empty]).map(text => {
+              const h = Math.max(64, 32 * rowsFor(text, 42));
+              const row = { x:0, y:top, w:554, h, text, style:130 };
+              top += h + 10;
+              return row;
+            }),
           },
         ];
       }

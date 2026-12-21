@@ -653,7 +653,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       if (t==="Phiếu đã nhận") return { value:"Lịch sử phiếu" };
       if (t==="Thời điểm nhận" && p!=="Phiếu đã lưu") return { value:"Cập nhật lúc" };
       if (t==="Nội dung khi nhận") return { value:"Trạng thái" };
-      if (t.startsWith("Phiếu đã nhận chỉ")) return {value:"Chỉ hiển thị phiếu bạn gửi hoặc nhận. Xử lý phiếu chờ ở Bàn giao hiện tại."};
+      if (t.startsWith("Phiếu đã nhận chỉ")) return { hidden: true };
     }
     if (t === "Lịch sử bàn giao" && p === "Phiếu đã xác nhận")
       return { value: "Phiếu đã nhận" };
@@ -884,13 +884,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         title,
         click: (event) => {
           event.stopPropagation();
-          const row=shared?.handoverHistory?.find(r=>r.id===p);
-          if (row && (row.withdrawn || row.pending)) {
-            showDetail([row.id+" · "+(row.withdrawn?"Đã thu hồi":"Chờ nhận"),
-              row.sender+" → "+row.recipient, today(row.at)+" · "+clock(row.at),
-              row.withdrawn?"Phiếu đã thu hồi trước khi nhận.":row.note || "Không có ghi chú"]);
-            return;
-          }
           update({ receipt: p });
           go(64);
         },

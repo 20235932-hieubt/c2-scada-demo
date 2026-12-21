@@ -8,6 +8,7 @@ export type EventRow = {
   detail: string;
 };
 export type Receipt = {
+  snapshotMissing?: boolean;
   pending?: boolean;
   withdrawn?: boolean;
   senderId?: string;
