@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import type { Profile } from "./access";
 import type { Shared, Job, Ticket } from "./records";
-import { clock, today, alarmNames } from "./records";
+import { alarmNames } from "./records";
 import { qualityKinds, indicators, leadName } from "./metrics";
 import { scope } from "./analytics";
 import type { Inbox } from "./workflow";
@@ -19,8 +19,7 @@ export type Panel =
   | "Đối soát PLC mô phỏng"
   | "Thu hồi phiếu"
   | "Ghi nhận ngoại lệ"
-  | "Số liệu hệ thống cũ"
-  | "Lịch sử hồ sơ";
+  | "Số liệu hệ thống cũ";
 export function ShiftPanel({
   pendingText,
   panel,
@@ -114,13 +113,6 @@ export function ShiftPanel({
     quality: "Lưu ngoại lệ",
     reassign: "Xác nhận đổi người",
   };
-  const logs = shared.logs.filter(
-    (l) =>
-      l.ref === ticket?.id ||
-      l.ref === ticket?.alarmId ||
-      l.ref === ticket?.command ||
-      l.ref === ticket?.review,
-  );
   return (
     <dialog
       ref={dialog}
@@ -309,25 +301,6 @@ export function ShiftPanel({
               Chỉ đọc số đo mới từ trình mô phỏng. Không gửi lại lệnh dừng. Nếu
               chưa có số đo, bơm vẫn bị khóa.
             </p>
-          </>
-        )}
-        {panel === "Lịch sử hồ sơ" && ticket && (
-          <>
-            <p>
-              {ticket.id} · Trạm {ticket.station} · {ticket.status}
-            </p>
-            <p>{ticket.description}</p>
-            {logs.map((l, i) => (
-              <section key={i}>
-                <strong>
-                  {l.ref} · {l.actor} · {l.action}
-                </strong>
-                <p>
-                  {today(l.at)} {clock(l.at)} · {l.result}
-                </p>
-                <p>{l.detail}</p>
-              </section>
-            ))}
           </>
         )}
         {panel === "Ghi nhận ngoại lệ" && (

@@ -95,7 +95,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     panelCase.current = [
       "Đổi người xử lý",
       "Nhận việc",
-      "Lịch sử hồ sơ",
       "Xác nhận hoàn thành",
       "Đối soát PLC mô phỏng",
     ].includes(name)
@@ -1814,7 +1813,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
     }
     if(kind==="incidents" && profile) return <IncidentList key={incidentListKey} profile={profile} tickets={shared?.tickets??[]}
       view={incidentFilters.current} open={t=>void showCase(t)}/>;
-    if(kind==="incidentHeading" && ticket) return <IncidentHeading ticket={ticket} history={()=>openPanel("Lịch sử hồ sơ")} back={()=>go(89)}/>;
+    if(kind==="incidentHeading" && ticket) return <IncidentHeading ticket={ticket} back={()=>go(89)}/>;
     if(kind==="incidentInfo" && ticket) return <IncidentInfo ticket={ticket}/>;
     if(kind==="incidentTeam" && ticket) return <IncidentTeam ticket={ticket}/>;
     if(kind==="incidentSteps" && ticket) return <IncidentSteps ticket={ticket}/>;

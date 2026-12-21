@@ -112,12 +112,11 @@ export function IncidentList({tickets,profile,view,open}:{
   </section>;
 }
 
-export function IncidentHeading({ticket:t,back,history}:{ticket:Ticket;back:()=>void;history:()=>void}) {
+export function IncidentHeading({ticket:t,back}:{ticket:Ticket;back:()=>void}) {
   return <header className={css.heading}>
     <button onClick={back}><span aria-hidden>←</span> Danh sách sự cố</button>
     <h1>{t.id} · Trạm {t.station} / {device(t)}</h1>
     <Badge ticket={t}/>
-    <button type="button" onClick={history}>Lịch sử hồ sơ</button>
   </header>;
 }
 export function IncidentSteps({ticket:t}:{ticket:Ticket}) {
