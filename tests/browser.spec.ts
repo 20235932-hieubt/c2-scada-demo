@@ -253,6 +253,8 @@ test("select person and filter", async ({ page }) => {
   const row = page.locator('[data-layer^="Sự kiện EV-"]').filter({hasText:"Kiểm thử lọc theo người thực hiện"}).first();
   await row.click();
   const dialog = page.getByRole("dialog",{name:"Chi tiết nhật ký"});
+  await expect(dialog).toHaveAttribute("data-size","large");
+  await expect(dialog.locator("footer button").last()).toHaveCSS("min-height","48px");
   await expect(dialog.locator("time")).toHaveText(/\d{2}:\d{2}:\d{2} · \d{2}\/\d{2}\/\d{4}/);
   await expect(dialog.locator("dd")).toHaveText(["Thành","Trạm 05",/^EV-/,"Cảnh báo tạm gác","Kiểm thử lọc theo người thực hiện"]);
   await page.keyboard.press("Escape");
@@ -547,6 +549,7 @@ test("operator creates and tracks while only the assignee updates", async ({
     await lead.getByRole("button", { name: "Xác nhận hoàn thành" }).click();
     const popup=lead.getByRole("dialog",{name:"Xác nhận hoàn thành"});
     await expect(popup.locator("input, textarea, select")).toHaveCount(0);
+    await expect(popup).toHaveAttribute("data-size","small");
     await popup.getByRole("button",{name:"Hủy"}).click();
     await expect(popup).toHaveCount(0);
     await expect(lead).toHaveURL(/75$/);
@@ -970,7 +973,7 @@ test("additional supervisor accepts the shift and assigns a job without changing
     await expect(ha.getByRole("button",{name:"Đã chuyển cấp",exact:true})).toBeDisabled();
     await expect(ha.getByRole("dialog")).toHaveCount(0);
     await clickButton(ha, "Đổi người xử lý");
-    await expect(ha.getByRole("dialog", {name:"Đổi người xử lý"})).toBeVisible();
+    await expect(ha.getByRole("dialog", {name:"Đổi người xử lý"})).toHaveAttribute("data-size","medium");
     await ha.getByLabel("Người xử lý mới").selectOption("lan");
     await ha.getByLabel("Lý do thay đổi").fill("Đổi ca");
     await clickButton(ha, "Xác nhận đổi người");
@@ -1265,3 +1268,20 @@ for (const [user, disabled] of navCases) {
     }
   });
 }
+
+test("reset filters use the same rendered button on each workspace", async ({page})=>{
+  const sizes: number[][] = [];
+  for (const [user,route] of [["thanh",89],["thanh",16],["dung",26]] as const) {
+    await sign(page,user);
+    await page.goto("/#/"+route);
+    const reset = page.locator('[data-pane="workspace"]').getByRole("button",{name:"Xóa bộ lọc",exact:true}).first();
+    await expect(reset).toBeVisible();
+    await reset.click({trial:true});
+    const box=(await reset.boundingBox())!;
+    sizes.push([box.width,box.height]);
+  }
+  for (const [w,h] of sizes) {
+    expect(Math.abs(w-sizes[0][0])).toBeLessThan(2);
+    expect(Math.abs(h-sizes[0][1])).toBeLessThan(2);
+  }
+});

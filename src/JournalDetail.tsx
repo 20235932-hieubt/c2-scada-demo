@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { Dialog } from "./Dialog";
 import { clock, today, alarmNames, type EventRow } from "./records";
 import css from "./JournalDetail.module.css";
 
@@ -14,21 +14,12 @@ export function JournalDetail({entry, close, receipt}: {
   close: () => void;
   receipt?: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(()=>{
-    const el = dialog.current!;
-    el.showModal();
-    return ()=>el.close();
-  },[]);
   const alarm = entry.ref.startsWith("AL-");
   const eventTone = alarm && entry.result === alarmNames[entry.station]
     ? entry.station==="03" ? "error" : entry.station==="05" ? "wait" : "muted"
     : tone(entry.result);
   return (
-    <dialog ref={dialog} className={css.panel} aria-label="Chi tiết nhật ký"
-      onCancel={e=>{e.preventDefault();close()}}
-      onKeyDown={e=>e.stopPropagation()}
-      onClick={e=>{e.stopPropagation();if(e.target===e.currentTarget)close()}}>
+    <Dialog className={css.panel} label="Chi tiết nhật ký" size="large" close={close} dismissOutside>
       <article>
         <header>
           <div className={css.caption}>
@@ -43,7 +34,7 @@ export function JournalDetail({entry, close, receipt}: {
             <strong>{clock(entry.at)}</strong> · {today(entry.at)}
           </time>
         </header>
-        <dl>
+        <dl data-content="">
           <div><dt>Người thực hiện</dt><dd>{entry.actor || "—"}</dd></div>
           <div><dt>Trạm</dt><dd>{entry.station ? "Trạm "+entry.station : "—"}</dd></div>
           <div className={css.wide}>
@@ -58,9 +49,9 @@ export function JournalDetail({entry, close, receipt}: {
         </dl>
         <footer>
           {receipt && <button type="button" className={css.link} onClick={receipt}>Xem phiếu đã nhận · {entry.ref}</button>}
-          <button type="button" onClick={close}>Đóng</button>
+          <button type="button" data-dismiss="">Đóng</button>
         </footer>
       </article>
-    </dialog>
+    </Dialog>
   );
 }

@@ -1,3 +1,4 @@
+import { Dialog } from "./Dialog";
 import { stations, stationRoute, stationSignal, today, clock } from "./records";
 import { ShiftPanel, type Panel } from "./ShiftPanel";
 import { titles, alarmNames, scenarios } from "./records";
@@ -1856,9 +1857,10 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           </aside>
         )}
         {sim && preview && (
-          <div className={css.detail} role="dialog" aria-label="Mô phỏng">
+          <Dialog label="Mô phỏng" size="medium" close={() => setPreview(false)}>
             <article>
-              <h3>Ca thử · {sim.code}</h3>
+              <header><h2>Ca thử · {sim.code}</h2></header>
+              <div data-content="">
               {sim.scenario ? (
                 <p>
                   Khôi phục dữ liệu trước khi chạy và bỏ các thay đổi trong ca
@@ -1885,6 +1887,9 @@ export function useOperations(route: number, source?: Item, navigating = false, 
                   </p>
                 </>
               )}
+              </div>
+              <footer>
+              <button type="button" data-dismiss="">Hủy</button>
               <button
                 onClick={async () => {
                   if (
@@ -1899,9 +1904,9 @@ export function useOperations(route: number, source?: Item, navigating = false, 
               >
                 {sim.scenario ? "Xác nhận khôi phục" : "Chạy"}
               </button>
-              <button onClick={() => setPreview(false)}>Hủy</button>
+              </footer>
             </article>
-          </div>
+          </Dialog>
         )}
         {panel &&
           (!panelCase.current || (!blocked && panelCase.current === caseKey)) &&
@@ -1935,11 +1940,15 @@ export function useOperations(route: number, source?: Item, navigating = false, 
             } : undefined}/>
         )}
         {Array.isArray(detail) && (
-          <div className={css.detail} role="dialog" aria-label="Chi tiết">
+          <Dialog label="Chi tiết" size="large" close={() => showDetail(undefined)}>
             <article>
-              {detail.map((v, i) => (
+              <header><h2>{detail[0]}</h2></header>
+              <div data-content="">
+              {detail.slice(1).map((v, i) => (
                 <p key={i}>{v}</p>
               ))}
+              </div>
+              <footer>
               {shared?.received
                 .filter((r) => detail.includes(r.id))
                 .map((r) => (
@@ -1954,9 +1963,10 @@ export function useOperations(route: number, source?: Item, navigating = false, 
                     Xem phiếu đã nhận · {r.id}
                   </button>
                 ))}
-              <button onClick={() => showDetail(undefined)}>Đóng</button>
+              <button type="button" data-dismiss="">Đóng</button>
+              </footer>
             </article>
-          </div>
+          </Dialog>
         )}
         {id === 16 && journalFilter && (
           <JournalFilter

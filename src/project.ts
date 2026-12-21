@@ -1038,7 +1038,7 @@ export function project(
       ];
     }
     if (d.caseBlocked && node.name?.startsWith("Tiến trình /")) node.items = [];
-    if ((node.name === "Xóa bộ lọc" && node.w === 162) ||
+    if ((node.name === "Xóa bộ lọc" && (node.w === 162 || base === 26 && node.w === 252)) ||
         (base === 16 && node.name === "→16 | Xóa bộ lọc" && node.w === 180)) {
       node.x += node.w - 136;
       node.w = 136;

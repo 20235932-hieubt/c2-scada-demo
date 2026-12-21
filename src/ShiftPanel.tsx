@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import type { Profile } from "./access";
 import type { Shared, Job, Ticket } from "./records";
 import { alarmNames } from "./records";
@@ -7,6 +7,7 @@ import { scope } from "./analytics";
 import type { Inbox } from "./workflow";
 import type { Values } from "./service";
 
+import { Dialog } from "./Dialog";
 import ui from "./ShiftPanel.module.css";
 
 export type Panel =
@@ -47,12 +48,6 @@ export function ShiftPanel({
   openJob: (job: Job) => void;
   jump: (id: number) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const modal = dialog.current!;
-    modal.showModal();
-    return () => modal.close();
-  }, []);
   const [snapshot] = useState(() => ({
     ticket: shared.tickets.find((t) => t.id === shared.active),
     duty: shared.duty,
@@ -114,19 +109,11 @@ export function ShiftPanel({
     reassign: "Xác nhận đổi người",
   };
   return (
-    <dialog
-      ref={dialog}
-      className={ui.panel}
-      aria-label={panel}
-      aria-describedby={action === "finish" ? "finish-question" : undefined}
-      data-finish={action === "finish" || undefined}
-      onCancel={(e) => {
-        if (waiting && action === "finish") e.preventDefault();
-        else close();
-      }}
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => e.stopPropagation()}
-    >
+    <Dialog label={panel} className={ui.panel} close={close}
+      description={action === "finish" ? "finish-question" : undefined}
+      busy={action === "finish" && waiting}
+      size={["takeCase", "finish", "withdraw"].includes(action) ? "small"
+        : ["conclude", "baseline", ""].includes(action) ? "large" : "medium"}>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -165,7 +152,8 @@ export function ShiftPanel({
           }
         }}
       >
-        <h2>{panel}</h2>
+        <header><h2>{panel}</h2></header>
+        <div data-content="">
         {action === "takeCase" && (
           <p>
             {ticket?.id} · {ticket?.description}
@@ -370,8 +358,9 @@ export function ShiftPanel({
           </>
         )}
         {notice && <p role="status">{notice}</p>}
+        </div>
         <footer>
-          <button type="button" onClick={close} disabled={action === "finish" && waiting}>
+          <button type="button" data-dismiss="" disabled={action === "finish" && waiting}>
             {action === "finish" ? "Hủy" : "Đóng"}
           </button>
           {action && (
@@ -381,6 +370,6 @@ export function ShiftPanel({
           )}
         </footer>
       </form>
-    </dialog>
+    </Dialog>
   );
 }

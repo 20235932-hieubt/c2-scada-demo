@@ -84,7 +84,7 @@ export function IncidentList({tickets,profile,view,open}:{
         <input aria-label="Từ ngày" type="date" value={v.start} onChange={e=>filter({start:e.target.value})}/>
         <input aria-label="Đến ngày" type="date" value={v.end} onChange={e=>filter({end:e.target.value})}/>
       </>}
-      <button onClick={()=>filter(emptyIncidentView())}>Xóa bộ lọc</button>
+      <button type="button" data-layer="Xóa bộ lọc" onClick={()=>filter(emptyIncidentView())}>Xóa bộ lọc</button>
     </div>
     <div className={css.table}>
       <div className={css.columns} aria-hidden>

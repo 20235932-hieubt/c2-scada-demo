@@ -55,7 +55,6 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .popup,
-  .detail article,
   .notice {
     animation: appear 110ms ease-out;
   }
@@ -199,42 +198,6 @@
   text-decoration: underline;
 }
 
-.detail {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: #18232b55;
-  z-index: 50;
-  pointer-events: auto;
-}
-.detail article {
-  max-height: 85vh;
-  overflow: auto;
-  width: min(630px, 94vw);
-  padding: 32px;
-  background: var(--cf2f3f4);
-  border: 1px solid var(--ca8adb1);
-  color: var(--c242729);
-  border-radius: 6px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.detail p:first-child {
-  font-weight: 600;
-  font-size: 24px;
-  margin-bottom: 14px;
-}
-.detail button {
-  padding: 10px 30px;
-  margin-top: 22px;
-  cursor: pointer;
-  background: var(--button-bg, #245d83);
-  color: white;
-  border-radius: 4px;
-}
-
 .stage [data-layer^="caseAction:"],
 .stage [data-layer="caseDisabled"] {
   background: var(--cdce9f1);
@@ -268,14 +231,6 @@
   flex: none;
   pointer-events: none;
 }
-.detail h3 {
-  font-weight: 650;
-  margin: 18px 0 6px;
-}
-.detail article button {
-  margin-right: 10px;
-}
-
 :global(body):has(.stage[data-dark="yes"]) {
   background: #141c24;
 }
@@ -648,12 +603,33 @@
 .stage[data-dark="yes"] .journalPopup button:not([aria-pressed="true"]) {
   color: var(--c242729);
 }
-.stage[data-dark="yes"] [data-layer="→16 | Xóa bộ lọc"] {
-  background-color: var(--c2-info-bg) !important;
-  box-shadow: inset 0 0 0 1px var(--ca8adb1);
+.stage :is([data-layer="→16 | Xóa bộ lọc"],[data-layer="Xóa bộ lọc"]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: calc(136 * var(--unit));
+  height: calc(40 * var(--unit));
+  padding: 0;
+  white-space: nowrap;
+  border: 0 !important;
+  border-radius: calc(6 * var(--unit)) !important;
+  box-shadow: none !important;
+  background: var(--c2-info-bg) !important;
 }
-.stage[data-dark="yes"] [data-layer="→16 | Xóa bộ lọc"] > .copy {
+.stage :is([data-layer="→16 | Xóa bộ lọc"],[data-layer="Xóa bộ lọc"]),
+.stage :is([data-layer="→16 | Xóa bộ lọc"],[data-layer="Xóa bộ lọc"]) > .copy {
+  font-size: calc(18 * var(--unit)) !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
   color: var(--c2-info) !important;
+}
+.stage :is([data-layer="→16 | Xóa bộ lọc"],[data-layer="Xóa bộ lọc"]):hover {
+  box-shadow: inset 0 0 0 calc(2 * var(--unit)) currentColor !important;
+}
+.stage :is([data-layer="→16 | Xóa bộ lọc"],[data-layer="Xóa bộ lọc"]):focus-visible {
+  outline: 2px solid var(--c2-info);
+  outline-offset: 2px;
 }
 
 /* Shared field geometry for live selects and exported dropdowns. */
