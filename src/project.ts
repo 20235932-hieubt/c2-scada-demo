@@ -49,8 +49,12 @@ function alarmView(root: Item, events: Shared["alarmEvents"], ack: string[]) {
         strip.name = "live:monitorBanner";
         delete strip.items;
       }
-      n.items=n.items.filter(c=>!c.name?.includes("C2 / Dòng cảnh báo"));
-      n.items.push({name:"live:monitor",style:0,x:32,y:804,w:1856,h:218});
+      // The activity log hit area still uses the original "hci" layer name.
+      n.items = n.items.filter(c =>
+        !c.name?.includes("C2 / Dòng cảnh báo") &&
+        !(c.y >= 1024 && /→(review|cases|history|hci) \|/.test(c.name ?? ""))
+      );
+      n.items.push({name:"live:monitor",style:0,x:32,y:804,w:1856,h:n.h-804-8});
     }
     if (n.items) {
       // Reserve space for eight digits on the live clocks and the alarm detail strip.

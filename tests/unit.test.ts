@@ -1026,6 +1026,8 @@ test("overview keeps the alarm strip and list when station 03 recovers", async (
   const scene = await load(1);
   for (const next of ["03", "05", "04", ""]) {
     const monitor = flatten(project(scene, 1, {}, shared).items![0]);
+    expect(monitor.some(n => /→(review|cases|history|hci) \|/.test(n.name ?? ""))).toBe(false);
+    expect(monitor.find(n => n.name === "live:monitor")?.h).toBe(268);
     for (const name of ["live:monitorBanner","live:monitor"])
       expect(monitor.filter(n => n.name === name)).toHaveLength(1);
     const active = ["03","05","04"].map(k => events[k]).filter(e => !e.clearedAt);

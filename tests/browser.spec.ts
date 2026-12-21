@@ -1005,9 +1005,11 @@ test("incident filters do not select a case or expose workflow controls", async 
   await expect(list.getByLabel("Tìm sự cố")).toHaveValue("INC-102");
   await list.getByLabel("Trạng thái",{exact:true}).selectOption("Đã xử lý");
   await page.locator('[data-layer="→5 | Cảnh báo"]').click();
-  await page.getByRole("button",{name:/^Sự cố mở/}).click();
+  const monitor = page.locator("section").first();
+  await expect(monitor.getByRole("button",{name:/^(Nghi nhiễu|Sự cố mở|Nhật ký thao tác)/})).toHaveCount(0);
+  await page.locator('[data-layer="→17 | Sự cố"]').click();
+  await list.getByRole("button",{name:"Xóa bộ lọc"}).click();
   await expect(list.getByLabel("Tìm sự cố")).toHaveValue("");
-  await expect(list.getByLabel("Trạng thái",{exact:true})).toHaveValue("Chưa hoàn thành");
   await expect(list.locator('[data-layer="ticket:INC-102"]')).toBeVisible();
   expect((await read()).tickets).toEqual(start.tickets);
 });
