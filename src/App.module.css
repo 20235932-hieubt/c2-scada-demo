@@ -738,3 +738,111 @@
 .stage [data-layer^="Danh sách /"] [data-layer^="Chọn /"]:is(:hover,:focus-visible) {
   background-color: var(--dropdown-hover) !important;
 }
+
+/* Keep the value on the field centerline, independent of the end icon. */
+.stage[data-display] select:not([multiple]):not([size]) {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%23245d83' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.2em;
+  padding: .25em 1.85em;
+  line-height: 1.25;
+  text-align: center;
+  text-align-last: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  appearance: none;
+  background-image: var(--chevron);
+  background-repeat: no-repeat;
+  background-size: .78em .5em;
+  background-position: right .65em center;
+}
+.stage[data-display][data-dark="yes"] select:not([multiple]):not([size]) {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%23a9daff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+@supports (appearance: base-select) {
+  .stage[data-display] select:not([multiple]):not([size]) {
+    appearance: base-select;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    overflow: hidden;
+  }
+  .stage select::picker-icon { display: none; }
+  .stage[data-display] select option {
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    padding: .5em 1.85em;
+    text-align: center;
+    white-space: normal;
+  }
+  .stage select option::checkmark {
+    position: absolute;
+    right: .55em;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
+.stage .popup:not([data-calendar="true"]) button {
+  position: relative;
+  text-align: center;
+  padding: .6em 1.85em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.stage .journalPopup[data-calendar="false"] button[aria-pressed="true"]::after {
+  position: absolute;
+  right: .6em;
+  top: 50%;
+  transform: translateY(-50%);
+  float: none;
+}
+
+/* Override only the exported grid coordinates of dropdown labels. */
+.stage .cell:is([data-layer="Trạm"],[data-layer="Người thực hiện"],
+  [data-layer="Từ ngày"],[data-layer="Đến ngày"],[data-layer="Ca trực"],
+  [data-layer="Trưởng ca tiếp nhận"],[data-layer="Trưởng ca xem xét"],
+  [data-layer^="Người tiếp nhận /"],[data-layer^="Lọc /"],
+  [data-layer^="Trường /"]):has(> .copy:first-child + .copy:last-child),
+.stage [data-layer^="Danh sách /"] .cell[data-layer^="Chọn /"] {
+  & > .copy {
+    grid-area: 1 / 1 / -1 / -1 !important;
+    margin: 0 calc(36 * var(--unit));
+    text-align: center !important;
+    justify-content: center;
+    align-items: center;
+    min-width: 0;
+  }
+  & > .copy + .copy:last-child,
+  & > [data-layer="Đang chọn"] > .copy {
+    grid-area: 1 / 1 / -1 / -1 !important;
+    margin: 0 calc(10 * var(--unit)) 0 0;
+    width: calc(26 * var(--unit));
+    justify-self: end;
+    align-self: center;
+    text-align: center !important;
+    justify-content: center;
+  }
+}
+
+.stage .cell:is([data-layer="Trạm"],[data-layer="Người thực hiện"],
+  [data-layer="Từ ngày"],[data-layer="Đến ngày"],[data-layer="Ca trực"],
+  [data-layer="Trưởng ca tiếp nhận"],[data-layer="Trưởng ca xem xét"],
+  [data-layer^="Người tiếp nhận /"],[data-layer^="Lọc /"],
+  [data-layer^="Trường /"]) > .copy:first-child + .copy:last-child {
+  font-size: 0 !important;
+  line-height: 0 !important;
+  &::after {
+    content: "";
+    width: calc(10 * var(--unit));
+    height: calc(10 * var(--unit));
+    border: solid currentColor;
+    border-width: 0 max(1px, calc(2 * var(--unit))) max(1px, calc(2 * var(--unit))) 0;
+    transform: translateY(-25%) rotate(45deg);
+  }
+}
+.stage .cell:is([aria-expanded="true"],[data-layer^="Trường /"]) > .copy:first-child + .copy:last-child::after {
+  transform: translateY(25%) rotate(225deg);
+}
