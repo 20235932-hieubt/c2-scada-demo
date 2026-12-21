@@ -1763,8 +1763,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       if (!profile || !canView(profile.role, reviews ? 91 : 90)) return null;
       return <LeadOverview key={kind} reviews={reviews}
         view={profile.role === "lead" ? shared?.leadView : undefined}
-        jobs={jobs} open={pickJob} blocked={shared?.openReviews}
-        create={reviews && profile.role === "operator" ? code => void begin("review",code) : undefined} />;
+        jobs={jobs} open={pickJob} />;
     }
     if(kind==="incidents" && profile) return <IncidentList key={incidentListKey} profile={profile} tickets={shared?.tickets??[]}
       view={incidentFilters.current} open={t=>void showCase(t)}/>;

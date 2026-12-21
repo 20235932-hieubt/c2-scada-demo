@@ -58,7 +58,6 @@ export function AlarmWorkspace({ active, shared, open, accept, simulate, journal
     <div className={css.workspace}>
       <header className={css.heading}>
         <h1>Cảnh báo</h1>
-        <span role="status">{active.length} cảnh báo hiện hành</span>
         <div className={css.shortcuts}>
           {simulate && <>
             <select className={css.scenario} aria-label="Chọn lỗi giả lập" value={available(station)?station:""}

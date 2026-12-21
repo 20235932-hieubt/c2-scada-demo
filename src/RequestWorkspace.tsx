@@ -55,8 +55,7 @@ export function RequestList({rows,lead,open,create,view}:{
   const visible=results.filter(j=>inGroup(j,group));
   return <section className={css.queue} aria-label="Danh sách yêu cầu">
     <header>
-      <div><h1>Danh sách xin quyền</h1>
-        {!lead && <span>Yêu cầu tôi đã gửi</span>}</div>
+      <div><h1>Danh sách xin quyền</h1></div>
       {!lead && <button className={css.create} onClick={create}><span aria-hidden>＋</span> Tạo yêu cầu mới</button>}
     </header>
     <div className={css.tools}>

@@ -64,7 +64,7 @@ export function IncidentList({tickets,profile,view,open}:{
   const visible=byGroup(v.group);
   const invalid=v.period==="Khoảng tùy chọn" && v.start && v.end && v.start>v.end;
   return <section aria-label="Danh sách sự cố" className={css.queue+" "+css.incidents}>
-    <header><div><h1>Danh sách sự cố</h1>{profile.role==="maintenance" && <span>Hồ sơ được giao</span>}</div></header>
+    <header><div><h1>Danh sách sự cố</h1></div></header>
     <div className={css.tools}>
       <div role="group" aria-label="Lọc theo tiến độ">{groups.map(([key,label])=>
         <button key={key} aria-pressed={v.group===key} onClick={()=>filter({group:key})}>

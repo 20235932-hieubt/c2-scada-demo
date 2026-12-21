@@ -69,6 +69,3 @@
 
 .board b[data-withdrawn="true"] {color:var(--c2-muted);background:var(--ce9ebed)}
 
-.board .create {display:flex;gap:.6em;margin-right:auto}
-.board .create button {font-weight:600;background:#205e84;color:white;padding:.6em 1em}
-.board .create button:disabled {background:var(--ce9ebed);color:var(--c4d5358);cursor:not-allowed}

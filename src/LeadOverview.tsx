@@ -6,13 +6,11 @@ function when(at: number) {
   return at ? today(at) + " · " + clock(at) : "Chưa có thời gian";
 }
 
-export function LeadOverview({ reviews, view, jobs, open, create, blocked }: {
+export function LeadOverview({ reviews, view, jobs, open }: {
   reviews: boolean;
   view: Shared["leadView"];
   jobs: Job[];
   open: (job: Job) => void;
-  create?: (station: string) => void;
-  blocked?: string[];
 }) {
   const [selected, select] = useState("");
   const title = reviews ? "Rà soát nhiễu" : "Bàn giao";
@@ -47,20 +45,10 @@ export function LeadOverview({ reviews, view, jobs, open, create, blocked }: {
   const action = !assigned ? "" : assigned.target === 31 ? "Kết luận rà soát"
     : assigned.target === 30 ? "Kiểm tra và gửi kết quả"
     : assigned.target === 32 ? "Xem phản hồi" : "Xem yêu cầu";
-  const pending = rows.filter(r => !r.done).length;
   return (
     <div className={css.board}>
       <header>
         <h1>{title}</h1>
-        {reviews && create && <div className={css.create} role="group" aria-label="Tạo yêu cầu rà soát">
-          {["03","05"].map(code => {
-            const active = blocked?.includes(code) || reviewJobs.some(j => j.station === code && j.status !== "Đã phản hồi");
-            return <button key={code} type="button" disabled={active}
-              title={active ? "Trạm đã có yêu cầu đang rà soát" : undefined}
-              onClick={()=>create(code)}>{active ? "Đang rà soát" : "+ Gắn cờ"} · Trạm {code}</button>;
-          })}
-        </div>}
-        <span>{pending} {reviews ? "đang rà soát" : "chờ nhận"} · {rows.length - pending} {reviews ? "đã phản hồi" : "đã kết thúc"}</span>
       </header>
       {!current ? (
         <div className={css.empty} role="status">

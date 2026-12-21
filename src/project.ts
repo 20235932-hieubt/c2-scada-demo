@@ -17,7 +17,7 @@ import {
   pumpKey,
 } from "./records";
 import { matchLog, type Values } from "./service";
-import { report, scope, comparison } from "./analytics";
+import { report, comparison } from "./analytics";
 function mergeIncidentSteps(bar: Item) {
   const parts = bar.items;
   if (!parts || parts[1]?.text !== "Lập sự cố" || parts[9]?.name !== "Hoàn thành")
@@ -660,15 +660,6 @@ export function project(
         c.text = open.length + " sự cố đang mở";
         c.w = 270;
       }
-      if (
-        [21, 22, 23, 24, 63, 65].includes(id) &&
-        c.text?.match(/^3 cảnh báo.*sự cố$/)
-      )
-        c.text =
-          count +
-          " cảnh báo   ·   " +
-          (open.length + (s.outstanding?.length || 0)) +
-          " việc mở";
       if (c.text === "Nghi nhiễu (0)")
         c.text = "Nghi nhiễu (" + d.reviewCount + ")";
     }
@@ -741,7 +732,6 @@ export function project(
     }
   }
   const base = origins[id] ?? id;
-  const metrics = scope(d, base);
   for (const n of flatten(right)) {
     if (n.name?.match(/^→.*(10 phút|30 phút|2 giờ)$/) && n.items) {
       const on = n.name.endsWith(d.range || "30 phút");
@@ -896,17 +886,10 @@ export function project(
           .replace("PLC-110", d.requestCommand || s.restart?.ref || "—");
     }
     if ([29, 30, 32, 79].includes(id)) {
-      if (n.text === "2 yêu cầu")
-        n.text = jobs.filter((j) => j.kind === "review").length + " yêu cầu";
       if (n.text.startsWith("Kết quả đã gửi đến"))
         n.text = "Kết quả đã gửi đến Cường.";
     }
     if ([16, 26].includes(base)) {
-      if (n.text.startsWith("Ca đêm   /")) {
-        n.text = metrics.from + " – " + metrics.to;
-        n.w = 310;
-        n.x = Math.min(n.x, 1570);
-      }
       if (n.text.startsWith("Đã có đủ 6")) n.text = comparison(s, d);
     }
     if ([17, 19, 20, 74, 75, 76, 77].includes(id) && n.text === "INC-103")
@@ -931,6 +914,14 @@ export function project(
   const workspace = right.items?.find((x) => x.name === "02 / Thao tác");
   const chosen = s.tickets.find((x) => x.id === s.active);
   if (workspace?.items) {
+    // Remove redundant header captions only, preserving record and filter counts.
+    workspace.items = workspace.items.filter(item => {
+      if (!item.text || item.y < 65 || item.y > 160) return true;
+      if ([16, 26].includes(base) && item.text.startsWith("Ca đêm   /")) return false;
+      if ([30, 32].includes(id) && item.text === "2 yêu cầu") return false;
+      if ([21, 22, 63, 65].includes(id) && /^\d+ cảnh báo\s*·\s*\d+ (sự cố|việc còn mở)$/.test(item.text)) return false;
+      return true;
+    });
     if (id === 26) workspace.items.push({
       x:800, y:979, w:258, h:36, text:"Số liệu hệ thống cũ", style:130, name:"caseAction:Số liệu hệ thống cũ",
     });
@@ -942,7 +933,13 @@ export function project(
           !flatten(n).some((x) => x.text === "Tình hình ca trực"),
       );
       for (const n of workspace.items) {
-        if (n.y === 278 && n.x === 40) n.w = 1840;
+        if (n.name === "Ngữ cảnh" && n.items) {
+          n.items = n.items.filter(c => !/^(Vùng bấm · )?(Xem 6 trạm|Danh sách cảnh báo)$/.test(c.name || c.text || ""));
+        }
+        if (n.y === 278 && n.x === 40) {
+          n.w = 1840;
+          if (n.items) n.items = n.items.filter(c => c.name !== "→back | Quay lại");
+        }
       }
       workspace.items.push(
         {
@@ -968,24 +965,6 @@ export function project(
           h: 48,
           style: 130,
           text: "Liên hệ trưởng ca trực qua kênh đã xác minh trước khi thao tác.",
-        },
-        {
-          x: 990,
-          y: 530,
-          w: 270,
-          h: 48,
-          style: 130,
-          text: "Danh sách cảnh báo",
-          name: "→5 | Danh sách cảnh báo",
-        },
-        {
-          x: 1300,
-          y: 530,
-          w: 240,
-          h: 48,
-          style: 130,
-          text: "Xem 6 trạm",
-          name: "→1 | Xem 6 trạm",
         },
       );
     }
