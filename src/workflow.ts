@@ -31,7 +31,7 @@ export function destination(role: Role, w: Inbox, id: number) {
   if (id === 29) {
     if (role === "operator")
       return w.review === "answered"
-        ? 32
+        ? 91
         : w.fields.revStation === "05"
           ? 79
           : 29;
@@ -86,7 +86,6 @@ export function visible(role: Role, w: Inbox, id: number) {
   if ([24, 63, 65].includes(id)) return w.shift === "accepted";
   if (id === 30 || id === 61) return w.review === "sent";
   if (id === 31) return w.review === "examined";
-  if (id === 32) return w.review === "answered" || !!w.fields.revMore;
   if ([17, 19, 20, 75, 76, 77].includes(id))
     return (
       incidentView(role, w) === id ||

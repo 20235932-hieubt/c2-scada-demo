@@ -6,13 +6,14 @@ function when(at: number) {
   return at ? today(at) + " · " + clock(at) : "Chưa có thời gian";
 }
 
-export function LeadOverview({ reviews, view, jobs, open }: {
+export function LeadOverview({ reviews, view, jobs, open, initialReview }: {
   reviews: boolean;
+  initialReview?: string;
   view: Shared["leadView"];
   jobs: Job[];
   open: (job: Job) => void;
 }) {
-  const [selected, select] = useState("");
+  const [selected, select] = useState(initialReview ?? "");
   const title = reviews ? "Rà soát nhiễu" : "Bàn giao";
   const reviewJobs = jobs.filter(j => j.kind === "review");
   const records: LeadReview[] = view?.reviews ?? reviewJobs.map(j => j.reviewDetail ?? {
@@ -41,10 +42,10 @@ export function LeadOverview({ reviews, view, jobs, open }: {
     ],
   }));
   const current = rows.find(r => r.id === selected) ?? rows[0];
-  const assigned = reviews && reviewJobs.find(j => j.id === current?.id);
+  const assigned = reviews && reviewJobs.find(j => j.id === current?.id && j.target !== 91);
   const action = !assigned ? "" : assigned.target === 31 ? "Kết luận rà soát"
     : assigned.target === 30 ? "Kiểm tra và gửi kết quả"
-    : assigned.target === 32 ? "Xem phản hồi" : "Xem yêu cầu";
+    : "Xem yêu cầu";
   return (
     <div className={css.board}>
       <header>

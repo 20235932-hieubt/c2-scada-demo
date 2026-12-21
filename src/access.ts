@@ -34,7 +34,7 @@ const restrictions: Record<number, Role[]> = {
   29: ["operator"],
   30: ["engineer"],
   31: ["lead"],
-  32: ["operator"],
+  32: [], // Retired review result screen
   85: ["operator"],
   86: ["operator"],
   51: ["operator"],

@@ -133,7 +133,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
   };
 
   const station =
-    ([30, 31, 32].includes(id) && f.revStation) ||
+    ([30, 31].includes(id) && f.revStation) ||
     stations[id] ||
     (id === 9 ? draft["9Trạm"]?.slice(-2) : draft.station) ||
     "03";
@@ -221,7 +221,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         j.kind === kind &&
         j.station === code &&
         (kind === "review"
-          ? j.target !== 32
+          ? j.target !== 91
           : j.pump === pump && [13, 15, 50].includes(j.target)),
     );
     if (active) return pickJob(active);
@@ -519,7 +519,7 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       (w?.review === "answered" || !!f.revMore) &&
       ["sent", "examined"].includes(previousReview.current || "")
     )
-      navigate("/32");
+      navigate("/91");
     previousReview.current = w?.review;
     const response = shared?.response;
     if (
@@ -720,14 +720,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           }
         },
       };
-    if (id === 32 && name.startsWith("Kết quả đã gửi") && f.revTicket) {
-      const linked = shared?.tickets.find((t) => t.id === f.revTicket);
-      if (linked)
-        return {
-          title: "Xem sự cố " + linked.id,
-          click: () => void showCase(linked),
-        };
-    }
     if (id === 22 && w?.shift === "sent" && tag === "23")
       return {
         title: "Thu hồi phiếu",
@@ -977,14 +969,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
           />
         ),
       };
-    if (id === 32 && title === "Xem cảnh báo")
-      return {
-        title,
-        click: () => openAlarmStation(f.revStation || "03"),
-      };
-    if (id === 32 && title === "Mở trạm")
-      return { title, click: () => go(stationRoute(f.revStation, shared)) };
-
     if (id === 6 && shared?.ack["03"] && tag === "ack3") return {};
 
     if (tag === "29" && id === 79 && locked && title === "Gửi rà soát")
@@ -1752,7 +1736,8 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       if (!profile || !canView(profile.role, reviews ? 91 : 90)) return null;
       return <LeadOverview key={kind} reviews={reviews}
         view={profile.role === "lead" ? shared?.leadView : undefined}
-        jobs={jobs} open={pickJob} />;
+        jobs={jobs} open={pickJob}
+        initialReview={reviews && profile.role === "operator" ? f.revId : undefined} />;
     }
     if(kind==="incidents" && profile) return <IncidentList key={incidentListKey} profile={profile} tickets={shared?.tickets??[]}
       view={incidentFilters.current} open={t=>void showCase(t)}/>;

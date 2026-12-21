@@ -17,7 +17,9 @@ export default function Session() {
 
   const { display, requested: route, select } = useDisplay(useParams().id, profile);
   const [opened, setOpened] = useState(false);
-  const requested = profile ? entryRoute(display,route,opened) : route;
+  const legacyReview = route === 32 && profile?.role === "operator" &&
+    (profile.inbox.review === "answered" || !!profile.inbox.fields.revMore);
+  const requested = profile ? entryRoute(display,legacyReview ? 91 : route,opened) : route;
   useEffect(() => {
     if (!profile) setOpened(false);
     else if (!opened && route===requested) setOpened(true);

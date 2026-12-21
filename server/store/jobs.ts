@@ -120,7 +120,7 @@ export function summarize(j: Work, p: Profile): Job {
           : p.role === "lead"
             ? 31
             : s.review === "answered" || f.revMore
-              ? 32
+              ? 91
               : f.revStation === "05"
                 ? 79
                 : 29,

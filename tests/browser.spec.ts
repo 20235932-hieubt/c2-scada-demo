@@ -488,9 +488,9 @@ test("unauthorized workflow views never render", async ({ page }) => {
   }
   await sign(page, "cuong");
   await page.goto("/#/32");
-  await expect(
-    page.getByText("Kết quả rà soát", { exact: true }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/91$/);
+  await expect(page.getByRole("region", { name: "Chi tiết" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Xem phản hồi/ })).toHaveCount(0);
 });
 test("operator creates and tracks while only the assignee updates", async ({
   page,
@@ -855,13 +855,11 @@ test("station 05 review preserves evidence and replies to the reporting operator
       .getByRole("button", { name: "Phản hồi và lập sự cố" })
       .click();
     await expect(supervisor).toHaveURL(/17$/);
-    await expect(page).toHaveURL(/32$/);
-    await expect(page.getByText("Đã chuyển kiểm tra Trạm 05")).toBeVisible();
-    await page.getByRole("button", { name: /Xem sự cố INC-/ }).click();
-    await expect(page).toHaveURL(/76$/);
-    await expect(
-      page.getByRole("button", { name: "Mô tả sự cố" }),
-    ).toContainText("Thiếu mẫu tại Trạm 05");
+    await expect(page).toHaveURL(/91$/);
+    const reviewDetail = page.getByRole("region", { name: "Chi tiết" });
+    await expect(reviewDetail).toContainText("Đã chuyển kiểm tra Trạm 05");
+    await expect(reviewDetail).toContainText("Thiếu mẫu tại Trạm 05");
+    await expect(reviewDetail.getByRole("button", { name: /Xem phản hồi/ })).toHaveCount(0);
   } finally {
     await engineer.close();
     await supervisor.close();
