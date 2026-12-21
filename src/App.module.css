@@ -808,3 +808,40 @@
   align-self: center;
   text-align: center !important;
 }
+
+/* Let the engineer's selected review grow before the optional next job. */
+.stage [data-layer="Ngữ cảnh và hồ sơ"]:has(> [data-live="reviewSource"]) {
+  grid-template-rows: calc(26 * var(--unit)) calc(30 * var(--unit)) calc(34 * var(--unit))
+    minmax(0, max-content) calc(14 * var(--unit)) calc(116 * var(--unit)) 1fr !important;
+}
+.reviewSource {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .75em;
+  padding: 1.05em 1.15em;
+  border: 1px solid var(--c245d83);
+  border-radius: .32em;
+  background: var(--cc9d9e2);
+  font-size: calc(19 * var(--unit));
+  line-height: 1.45;
+  color: var(--c242729);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.stage[data-dark="yes"] .reviewSource { background: var(--c2-info-bg); }
+.reviewSource strong {
+  font-size: 1.105em;
+  font-weight: 600;
+}
+.reviewSource strong + strong {
+  padding-top: .7em;
+  border-top: 1px solid var(--ca8adb1);
+}
+.reviewSource dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0,1fr);
+  gap: .55em 1.4em;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.reviewSource dd { margin: 0; min-width: 0; }

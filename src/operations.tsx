@@ -3,7 +3,7 @@ import { canCreateFromStation } from "./stationAlarms";
 import { Dialog } from "./Dialog";
 import { stations, stationRoute, stationSignal, today, clock } from "./records";
 import { ShiftPanel, type Panel } from "./ShiftPanel";
-import { titles, alarmNames, scenarios } from "./records";
+import { titles, alarmNames, scenarios, alarmSummary } from "./records";
 import { IncidentList, IncidentHeading, IncidentInfo, IncidentTeam, IncidentSteps, emptyIncidentView } from "./IncidentWorkspace";
 import { comparison, report, scope } from "./analytics";
 import { destination, visible } from "./workflow";
@@ -996,17 +996,6 @@ export function useOperations(route: number, source?: Item, navigating = false, 
       p.startsWith("Lý do nghi nhiễu")
     )
       return { value: f.revReason };
-    if (name.startsWith("REV-106     ") && f.revReason)
-      return {
-        title: "Xem lý do nghi nhiễu",
-        click: () =>
-          showDetail([
-            f.revId + " · Trạm " + f.revStation,
-            f.revBy,
-            f.revReason,
-            ...(f.revMore ? [f.revReply] : []),
-          ]),
-      };
     if (name === "Ghi chú bàn giao" && [23, 24].includes(id))
       return {
         title: "Đọc ghi chú",
@@ -1736,6 +1725,24 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         Number(b.station==="03") - Number(a.station==="03") ||
         Number(a.station==="04") - Number(b.station==="04") ||
         b.occurredAt - a.occurredAt);
+    if (kind === "reviewSource" && id === 30) {
+      const job = jobs.find(j => j.kind === "review" && j.id === f.revId);
+      const source = job?.reviewDetail?.alarmSource;
+      const site = source?.station || job?.station || f.revStation;
+      const device = source?.device || (site === "05" ? "Cảm biến mức" : site === "03" ? "Bơm 02" : "");
+      return <section className={css.reviewSource} aria-label="Thông tin yêu cầu rà soát">
+        <strong>{[f.revId, site && "Trạm " + site].filter(Boolean).join(" · ")}{device && " / " + device}</strong>
+        {source && <>
+          <strong>{alarmSummary(source)}</strong>
+          <dl>
+            <dt>Phát sinh</dt>
+            <dd>{clock(source.occurredAt)} · {today(source.occurredAt)}</dd>
+            <dt>Mã cảnh báo</dt>
+            <dd>{source.id}</dd>
+          </dl>
+        </>}
+      </section>;
+    }
     if (kind === "stationTrend" && trend) return (
       <TrendRange key={user + ":" + station} config={trend}
         onSignal={signal => update({["signal:"+station]:signal})} />

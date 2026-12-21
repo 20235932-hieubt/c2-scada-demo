@@ -872,16 +872,31 @@ test("station 05 review preserves evidence and replies to the reporting operator
     await expect(page.getByRole("status")).toContainText("Đã gửi");
     await sign(engineer, "bao");
     await engineer.goto("/#/30");
-    await engineer
-      .getByRole("button", { name: "Xem lý do nghi nhiễu" })
-      .click();
-    await expect(
-      engineer.getByText("Mực nước thay đổi bất thường"),
-    ).toBeVisible();
-    await engineer
-      .getByRole("button", { name: "Đóng", exact: true })
-      .last()
-      .click();
+    const source = engineer.getByRole("region", {name:"Thông tin yêu cầu rà soát"});
+    await expect(source).toContainText(/REV-\d+ · Trạm 05 \/ Cảm biến mức/);
+    await expect(source).not.toContainText(/Xem lý do|Đang kiểm tra/);
+    await expect(source.locator("button,[role=button]")).toHaveCount(0);
+    await expect(engineer.getByRole("button",{name:"Xem lý do nghi nhiễu"})).toHaveCount(0);
+    const code = source.locator("dd").last();
+    const original = await code.count() ? await code.innerText() : "";
+    for (const width of [1920,1366,960]) {
+      if (original && width === 960)
+        await code.evaluate(el => { el.textContent = "AL-05-" + "1234567890".repeat(12); });
+      await engineer.setViewportSize({width,height:Math.round(width*9/16)});
+      await expect(source).toBeVisible();
+      expect(await source.evaluate(card => {
+        const box = card.getBoundingClientRect();
+        const host = card.parentElement!;
+        const next = host.nextElementSibling?.getBoundingClientRect();
+        const fields = Array.from(card.querySelectorAll("strong,dt,dd"));
+        const rects = fields.map(field=>field.getBoundingClientRect());
+        return host.scrollHeight <= host.clientHeight+1 && host.scrollWidth <= host.clientWidth+1 &&
+          (!next || box.bottom <= next.top+1) &&
+          rects.every((r,i) => r.left>=box.left-1 && r.right<=box.right+1 && r.bottom<=box.bottom+1 &&
+            rects.slice(i+1).every(t=>r.right<=t.left || r.bottom<=t.top));
+      })).toBe(true);
+    }
+    if (original) await code.evaluate((el,text) => { el.textContent = text; },original);
     await engineer.locator("textarea").first().fill("Thiếu mẫu tại Trạm 05");
     await engineer.locator("textarea").last().fill("Cần kiểm tra cảm biến");
     await engineer.getByRole("button", { name: "Đề xuất sửa chữa" }).click();

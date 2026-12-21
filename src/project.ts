@@ -869,10 +869,6 @@ export function project(
         "    ·    — " +
         (signal === "Mực nước" ? "m" : signal === "Lưu lượng" ? "m³/h" : "bar");
     }
-    if (id === 30 && n.text === "Đang kiểm tra   ·   Bảo") {
-      n.text = "Đang kiểm tra   ·   Xem lý do";
-      n.w = 580;
-    }
     if (
       id === 13 &&
       n.text.startsWith("Đang chạy   ·") &&
@@ -1057,7 +1053,10 @@ export function project(
         ? event && !event.clearedAt ? captureAlarm(event) : undefined
         : job?.reviewDetail?.alarmSource;
       const first = context?.items?.find(n => n.y === 90);
-      if (first && id !== 30) {
+      if (first && id === 30) {
+        first.name = "live:reviewSource";
+        delete first.items;
+      } else if (first) {
         const [heading, value] = textNodes(first);
         if (heading && value) {
           if (source) heading.text = "Trạm " + source.station + "   /   " + source.device;
@@ -1066,15 +1065,14 @@ export function project(
           heading.w = value.w = 605;
         }
       }
-      if (source && context?.items) {
+      if (id !== 30 && source && context?.items) {
         const lines = [
-          ...(id === 30 ? [alarmSummary(source)] : []),
           "Phát sinh   ·   " + clock(source.occurredAt) + "   ·   " + today(source.occurredAt),
           "Mã cảnh báo   ·   " + source.id,
         ];
         lines.forEach((text,index) => context.items!.push({
           x: 32, y: (id === 31 ? 500 : 382) + index * 50, w: 638, h: 42,
-          style: index === 0 && id === 30 ? 183 : 130, text,
+          style: 130, text,
         }));
       }
     }
