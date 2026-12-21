@@ -248,7 +248,8 @@
   opacity: 0.55;
 }
 .stage [data-layer="→26 | Báo cáo"] > .copy {
-  grid-area: 1 / 1 / -1 / -1 !important;
+  /* Share the other tabs' text row. Only widen the label for the lock icon. */
+  grid-column: 1 / -1 !important;
   display: flex;
   align-items: center;
   justify-content: center;
