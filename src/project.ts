@@ -271,9 +271,10 @@ function receipts(n: Item, d: Values, s: Shared) {
       ];
   }
   if (n.name === "Phiếu đã lưu") {
+    n.items = n.items?.filter(c => c.name !== "×" && !c.text?.startsWith("Nội dung tại thời điểm"));
     const r = d.receipt ? history.find(x => x.id === d.receipt) : history[0];
     if (!r) {
-      n.items = (n.items || []).filter(c => c.name === "Đóng" || c.name === "×");
+      n.items = (n.items || []).filter(c => c.name === "Đóng");
       n.items.push({ x:42, y:48, w:900, h:50, style:251, text:"Không tìm thấy phiếu bàn giao." });
       return;
     }
@@ -288,10 +289,6 @@ function receipts(n: Item, d: Values, s: Shared) {
       if (sent && c.text === "Thời điểm nhận") {
         c.text = r.withdrawn ? "Thời điểm thu hồi" : "Thời điểm gửi";
         c.w = 350;
-      }
-      if (sent && c.text?.startsWith("Nội dung tại thời điểm")) {
-        c.text = r.snapshotMissing ? "Chỉ đọc" : "Nội dung tại thời điểm gửi   ·   Chỉ đọc";
-        c.w = 760;
       }
       if (c.text?.includes("SH-108")) c.text = c.text.replace("SH-108", r.id);
       if (c.y === 168) {
