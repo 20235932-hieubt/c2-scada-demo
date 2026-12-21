@@ -136,6 +136,17 @@ function Layer({
   // Journal rows inherit a success color from the first exported sample.
   if (parent.name?.startsWith("Sự kiện ") && node === parent.items?.[5])
     style.color = journalInk(node.text ?? "");
+  // Keep the enlarged station diagram above every sibling in the workspace grid.
+  const enlarged = parent.name === "02 / Thao tác" &&
+    parent.items?.some(item => item.name === "Thông số") &&
+    parent.items.some(item => item.name === "Nền hộp thoại");
+  const dialog = enlarged && node.name === "Thông số";
+  const backdrop = enlarged && node.name === "Nền hộp thoại";
+  const behindDialog = enlarged && !dialog && !backdrop;
+  if (enlarged) {
+    style.zIndex = dialog ? 2 : backdrop ? 1 : 0;
+    if (dialog || backdrop) style.pointerEvents = "auto";
+  }
   const props = ops.bind(node, parent);
   if (props.hidden) return null;
   if (node.name?.startsWith("live:"))
@@ -176,7 +187,7 @@ function Layer({
         });
       }
     : undefined;
-  const interactive = action
+  const interactive = behindDialog ? { inert: true } : action
     ? {
         role: "button",
         tabIndex: 0,
