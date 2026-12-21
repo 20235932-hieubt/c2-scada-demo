@@ -454,7 +454,10 @@ async function checkReviewCard(page: Page) {
     await expect(source.locator("button,[role=button]")).toHaveCount(0);
     await expect(source).not.toContainText(/Xem lý do|Đang kiểm tra/);
     const initial = page.viewportSize();
-    const code = source.locator("dd").last();
+    const panel = page.locator('[data-layer="Ngữ cảnh và hồ sơ"]');
+    await expect(panel.locator(':scope > *')).toHaveCount(2);
+    await expect(panel.locator('[data-layer^="job:"]')).toHaveCount(0);
+    const code = source.locator("dt").filter({hasText:"Mã cảnh báo"}).locator("xpath=following-sibling::dd[1]");
     const original = await code.count() ? await code.innerText() : "";
     for (const width of [1920,1536,1366,960]) {
       if (original && width === 960)
@@ -464,12 +467,12 @@ async function checkReviewCard(page: Page) {
       expect(await source.evaluate(card => {
         const box = card.getBoundingClientRect();
         const host = card.parentElement!;
-        const next = host.nextElementSibling?.getBoundingClientRect();
+        const bounds = host.getBoundingClientRect();
         const fields = Array.from(host.querySelectorAll("strong,dt,dd"));
         const rects = fields.map(field=>field.getBoundingClientRect());
         return host.scrollHeight <= host.clientHeight+1 && host.scrollWidth <= host.clientWidth+1 &&
-          (!next || box.bottom <= next.top+1) &&
-          rects.every((r,i) => r.left>=box.left-1 && r.top>=box.top-1 && r.right<=box.right+1 && r.bottom<=host.getBoundingClientRect().bottom+1 &&
+          box.bottom <= bounds.bottom+1 && box.right <= bounds.right+1 &&
+          rects.every((r,i) => r.left>=box.left-1 && r.top>=box.top-1 && r.right<=box.right+1 && r.bottom<=box.bottom+1 &&
             rects.slice(i+1).every(t=>r.right<=t.left || r.bottom<=t.top));
       })).toBe(true);
     }
@@ -489,9 +492,9 @@ test("review role separation", async ({ page }) => {
     await page.goto("/#/" + id);
     const card = await checkReviewCard(page);
     if (user === "cuong") await expect(card).not.toContainText("REV-");
-    else await expect(card).toHaveText(sent);
+    else await expect(card).toContainText(sent);
     if (user === "thanh") {
-      const people = page.locator('[data-live="reviewSource"] > dl');
+      const people = card.locator("dl").last();
       await expect(people).toContainText("Cường");
       await expect(people).toContainText("Bảo");
     }
@@ -929,7 +932,7 @@ test("station 05 review preserves evidence and replies to the reporting operator
     await sign(supervisor, "thanh");
     await supervisor.goto("/#/31");
     const leadCard = await checkReviewCard(supervisor);
-    await expect(leadCard).toHaveText(await draftCard.textContent() || "");
+    await expect(leadCard).toContainText(await draftCard.textContent() || "");
     await expect(supervisor.getByText("Thiếu mẫu tại Trạm 05")).toBeVisible();
     await expect(
       supervisor.getByText(/Đề xuất sửa chữa. Cần kiểm tra cảm biến/),

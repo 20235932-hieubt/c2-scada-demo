@@ -9,7 +9,7 @@ export function ReviewSource({reviewId, site, source, staff}: {
 }) {
   const station = source?.station || site;
   const device = source?.device || (station === "05" ? "Cảm biến mức" : station === "03" ? "Bơm 02" : "");
-  return <>
+  return (
     <section className={css.reviewSource} aria-label="Thông tin yêu cầu rà soát">
       <strong>{[reviewId, station && "Trạm " + station].filter(Boolean).join(" · ")}{device && " / " + device}</strong>
       {source ? <>
@@ -21,12 +21,12 @@ export function ReviewSource({reviewId, site, source, staff}: {
           <dd>{source.id}</dd>
         </dl>
       </> : <strong>Chưa có số đo được lưu</strong>}
+      {staff && <dl className={css.reviewPeople}>
+        <dt>Người gắn cờ</dt>
+        <dd>{staff.actor ? staff.actor + " · Vận hành" : "—"}</dd>
+        <dt>Kỹ sư kiểm tra</dt>
+        <dd>{staff.engineer ? staff.engineer + " · Tự động hóa" : "—"}</dd>
+      </dl>}
     </section>
-    {staff && <dl className={css.reviewPeople}>
-      <dt>Người gắn cờ</dt>
-      <dd>{staff.actor ? staff.actor + " · Vận hành" : "—"}</dd>
-      <dt>Kỹ sư kiểm tra</dt>
-      <dd>{staff.engineer ? staff.engineer + " · Tự động hóa" : "—"}</dd>
-    </dl>}
-  </>;
+  );
 }

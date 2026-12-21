@@ -559,7 +559,7 @@ export function project(
       n.items[0].text = d["9Tín hiệu"] || "Áp suất Bơm 02";
     if (n.name === "→signal3 | Tín hiệu" && n.items)
       n.items[0].text = d["9Tín hiệu"] || "Áp suất Bơm 02";
-    if (n.name?.startsWith("REV-105     ") && [29, 30, 32, 79].includes(id)) {
+    if (n.name?.startsWith("REV-105     ") && id === 32) {
       const other = jobs.find(
         (j) => j.kind === "review" && j.id !== d.activeReview,
       );
@@ -1053,14 +1053,12 @@ export function project(
         heading.x = back.x + back.w + 20;
         workspace.items.splice(workspace.items.indexOf(heading), 0, back);
       }
-      if (first) {
+      if (first && context?.items) {
+        // Keep the heading and only the active review. Other jobs stay in the list.
+        context.items = context.items.filter(item => item.y < first.y || item === first);
         first.name = "live:reviewSource";
+        first.h = context.h - first.y - 24;
         delete first.items;
-        if (id === 31 && context?.items) {
-          // Staff details now flow below the source instead of using fixed slots.
-          context.items = context.items.filter(item =>
-            item.name !== "Người gắn cờ" && item.name !== "Kỹ sư kiểm tra");
-        }
       }
     }
     const nav = workspace.items.filter(c=>c.y===0 && c.h===64 && c.w===192 && c.x!==384).sort((a,b)=>a.x-b.x);
