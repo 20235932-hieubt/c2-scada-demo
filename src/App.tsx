@@ -106,6 +106,85 @@ const darkFills: Record<string, string> = {
   "var(--ca1292b)": "#a1292b",
 };
 
+// Enlarge the projected diagram in place so live readings, PLC state and
+// the current pump selection stay in sync with the originating station.
+function StationWorkspace({node, parent, area, ops, diagram}: {
+  node: Item;
+  parent: Item;
+  area: CSSProperties;
+  ops: Operations;
+  diagram: Item;
+}): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const english = ops.viewId === 28;
+  const code = diagram.name!.slice(-2);
+  const label = english ? "Enlarge" : "Xem lớn";
+  const close = () => setOpen(false);
+  useLayoutEffect(() => {
+    if (!open) {
+      opener.current?.focus({preventScroll: true});
+      opener.current = null;
+      return;
+    }
+    closeButton.current?.focus({preventScroll: true});
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Tab") event.preventDefault();
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [open]);
+  const controls: Operations = {
+    ...ops,
+    bind(item, owner) {
+      if (owner !== node || !/→(?:info|t[1-6]) \| Thông số$/.test(item.name ?? ""))
+        return ops.bind(item, owner);
+      return {
+        title: label, value: label,
+        click(event) {
+          opener.current = event.currentTarget as HTMLElement;
+          setOpen(true);
+        },
+      };
+    },
+  };
+  const title = english ? "Station " + code + " / Pump and station readings"
+    : "Trạm " + code + "   /   Thông số bơm và trạm" +
+      (code === "04" && node.items?.some(item => item.text === "Mất kết nối PLC")
+        ? "   ·   Mất kết nối PLC" : "");
+  const pos = (x: number, y: number, w: number, h: number): CSSProperties => ({
+    position: "absolute", left: unit(x), top: unit(y), width: unit(w), height: unit(h),
+  });
+  return <>
+    <div style={{display:"contents"}} inert={open}>
+      <Layer node={node} parent={parent} area={area} ops={controls} />
+    </div>
+    {open && <div role="dialog" aria-modal="true" aria-label={title}
+      style={{...area, position:"relative", zIndex:100, pointerEvents:"auto"}}>
+      <div style={{...panelStyles[159], position:"absolute", inset:0}} onClick={close} />
+      <div style={{...panelStyles[160], ...pos(369,55,1182,906)}}>
+        <h2 style={{...panelStyles[161], ...pos(24,12,1130,54), display:"flex", alignItems:"center", justifyContent:"flex-start"}}>{title}</h2>
+        <div inert style={{...pos(28,68,diagram.w,diagram.h), transformOrigin:"top left",
+          transform:"scale(" + Math.min(1126 / diagram.w, 757 / diagram.h) + ")"}}>
+          <Layer node={diagram} parent={node} ops={ops} area={{width:"100%",height:"100%"}} />
+        </div>
+        <span style={{...panelStyles[181], ...pos(24,851,324,44), display:"flex", alignItems:"center", justifyContent:"flex-start"}}>
+          {english ? "Esc to return" : "Esc để quay lại"}
+        </span>
+        <button ref={closeButton} type="button" onClick={close} className={css.action}
+          style={{...panelStyles[125], ...pos(990,852,168,42), color:"var(--c242729)", fontSize:unit(15), fontWeight:600}}>
+          {english ? "Close" : "Đóng"}
+        </button>
+      </div>
+    </div>}
+  </>;
+}
+
 function Layer({
   node,
   parent,
@@ -288,15 +367,16 @@ function Layer({
       }}
       {...interactive}
     >
-      {items.map((child, i) => (
-        <Layer
-          key={i + ":" + (child.name ?? "")}
-          ops={ops}
-          node={child}
-          parent={node}
-          area={{ gridColumn: columns.area(child), gridRow: rows.area(child) }}
-        />
-      ))}
+      {items.map((child, i) => {
+        const key = i + ":" + (child.name ?? "");
+        const cell = { gridColumn: columns.area(child), gridRow: rows.area(child) };
+        const diagram = child.name === "02 / Thao tác" &&
+          !child.items?.some(item => item.name === "Nền hộp thoại") &&
+          child.items?.find(item => item.name?.startsWith("Sơ đồ và số đo / Trạm "));
+        return diagram
+          ? <StationWorkspace key={key + diagram.name} node={child} parent={node} area={cell} ops={ops} diagram={diagram} />
+          : <Layer key={key} node={child} parent={node} area={cell} ops={ops} />;
+      })}
     </div>
   );
 }
