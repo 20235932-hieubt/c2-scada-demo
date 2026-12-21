@@ -1,7 +1,10 @@
+import { TrendHistory } from "./TrendHistory";
 import { useEffect, useState, type CSSProperties } from "react";
 import { readings } from "./stations";
 import { clock } from "./records";
 type Config = {
+  period?: import("./trendWindow").TrendWindow;
+  history?: import("./records").AlarmEvent[];
   station: string;
   range: string;
   signal: string;
@@ -11,7 +14,14 @@ type Config = {
   event?: import('./records').AlarmEvent;
 };
 const fmt = (v: number) => String(Math.round(v * 10) / 10).replace(".", ",");
-export function Trend({
+export function Trend({style, config}: {style: CSSProperties; config: Config}) {
+  if (config.period) return <TrendHistory style={style} period={config.period}
+    station={config.station} signal={config.signal}
+    events={config.event ? [config.event, ...(config.history ?? [])] : config.history ?? []} />;
+  return <LiveTrend style={style} config={config} />;
+}
+
+function LiveTrend({
   style,
   config,
 }: {

@@ -1147,3 +1147,32 @@ test("station incident action follows the exact alarm, independently of acknowle
   shared.alarmEvents!["03"] = {...event, id:"AL-03-next"};
   expect(canCreateFromStation(shared, "03")).toBe(true);
 });
+
+test("Bảo can inspect a previous night's archived alarm at its exact Vietnam time", async () => {
+  const {localStamp, parseWindow, recordings} = await import("../src/trendWindow");
+  const now = Date.parse("2026-12-21T11:05:03+07:00");
+  const at = Date.parse("2026-12-20T22:26:30.570+07:00");
+  const alarm = {id:"old",station:"03",device:"Bơm 02",reading:"6,2 bar",occurredAt:at,clearedAt:at+60000};
+  const events = [{...alarm,id:"new",occurredAt:now,clearedAt:undefined}, {...alarm,station:"01",id:"other"},alarm,alarm];
+  const window = parseWindow("2026-12-20T22:00","2026-12-20T23:00",now);
+  if (typeof window === "string") throw new Error(window);
+  expect(localStamp(at)).toBe("2026-12-20T22:26:30");
+  expect(recordings(events,"03","Áp suất Bơm 02",window)).toEqual([alarm]);
+  expect(recordings(events,"03","Áp suất Bơm 01",window)).toEqual([]);
+  expect(recordings(events,"03","Áp suất Bơm 02",{...window,to:at-570})).toEqual([alarm]);
+  expect(recordings(events,"03","Áp suất Bơm 02",{...window,to:at-1570})).toEqual([]);
+  expect(recordings(events,"03","Áp suất Bơm 02",window)).toEqual([alarm]);
+  expect(parseWindow("2026-12-20T22:00","2026-12-21T01:00",now)).toEqual({from:window.from,to:window.to+7200000});
+  expect(typeof parseWindow("2026-12-20T23:00","2026-12-20T22:00",now)).toBe("string");
+  expect(typeof parseWindow("2026-12-21T11:00","2026-12-21T11:05:04",now)).toBe("string");
+  const {Trend} = await import("../src/Trend");
+  const {createElement} = await import("react");
+  const {renderToStaticMarkup} = await import("react-dom/server");
+  const html = renderToStaticMarkup(createElement(Trend,{style:{},config:{
+    station:"03",range:"30 phút",signal:"Áp suất Bơm 02",compact:true,
+    period:window,history:events,event:events[0]
+  }}));
+  expect(html).toContain("22:26:30");
+  expect(html).toContain("6,2 bar");
+  expect(html).toContain("20/12/2026");
+});
