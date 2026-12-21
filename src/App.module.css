@@ -265,10 +265,6 @@
   cursor: help;
   pointer-events: auto;
 }
-.restricted:before {
-  content: "⊘";
-  line-height: 1;
-}
 .restricted:focus:after,
 .restricted:hover:after {
   content: attr(title);
