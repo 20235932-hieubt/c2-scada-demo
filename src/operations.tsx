@@ -1725,6 +1725,12 @@ export function useOperations(route: number, source?: Item, navigating = false, 
         Number(b.station==="03") - Number(a.station==="03") ||
         Number(a.station==="04") - Number(b.station==="04") ||
         b.occurredAt - a.occurredAt);
+    if (kind === "reviewBack" && id === 30) return (
+      <button type="button" onClick={() => go(91)}
+        style={{background:"transparent",color:"var(--c2-info)",padding:0,height:"100%",whiteSpace:"nowrap"}}>
+        <span aria-hidden="true">←</span> Danh sách rà soát
+      </button>
+    );
     if (kind === "reviewSource" && id === 30) {
       const job = jobs.find(j => j.kind === "review" && j.id === f.revId);
       const source = job?.reviewDetail?.alarmSource;
