@@ -823,29 +823,21 @@ export function useOperations(route: number, source?: Item, navigating = false, 
                 "Mất kết nối",
                 "Kiểm tra trạng thái",
               ];
+      // Use the projected value so station defaults are selected on first open.
+      const value = n.items.find(item => item.text && choices.includes(item.text))?.text;
       return {
         title: name,
-        click: (e) => {
-          e.stopPropagation();
-          setPopup({
-            anchor: e.currentTarget as HTMLElement, name,
-            value: name === "Trạm" ? "Trạm " + data.guideStation :
-              name === "Thiết bị" ? data.guideDevice : data.guideIssue,
-            options: choices,
-            pick: (v) =>
-              update(
-                name === "Trạm"
-                  ? {
-                      guideStation: v.slice(-2),
-                      guideIssue: "",
-                      guideDevice: "",
-                    }
-                  : name === "Thiết bị"
-                    ? { guideDevice: v }
-                    : { guideIssue: v },
-              ),
-          });
-        },
+        field: (
+          <select aria-label={name} value={value ?? choices[0]}
+            onChange={event => {
+              const v = event.currentTarget.value;
+              update(name === "Trạm"
+                ? { guideStation: v.slice(-2), guideIssue: "", guideDevice: "" }
+                : name === "Thiết bị" ? { guideDevice: v } : { guideIssue: v });
+            }}>
+            {choices.map(v => <option key={v} value={v}>{v}</option>)}
+          </select>
+        ),
       };
     }
     if (name === "Mô tả đầy đủ" && f.caseDescription)

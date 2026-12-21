@@ -228,6 +228,12 @@ function Layer({
   }
   const props = ops.bind(node, parent);
   if (props.hidden) return null;
+  if (ops.viewId === 8 && node.items && props.field &&
+      ["Trạm", "Thiết bị", "Tình huống"].includes(node.name ?? "")) {
+    return <div className={css.live} data-layer={node.name} data-live="guideSelect" style={area}>
+      {props.field}
+    </div>;
+  }
   if (node.name?.startsWith("live:"))
     return <div style={area} className={css.live} data-live={node.name.slice(5)}>
       {ops.renderLive(node.name.slice(5))}
@@ -334,8 +340,7 @@ function Layer({
       </div>
     );
   const dropdown = node.w <= 1100 && node.h <= 90 && (
-    (items.length === 2 && items.some(child => child.text === "⌄" || child.text === "⌃")) ||
-    (ops.viewId === 8 && ["Trạm","Thiết bị","Tình huống"].includes(node.name ?? ""))
+    items.length === 2 && items.some(child => child.text === "⌄" || child.text === "⌃")
   ) && node.name !== "Thu gọn" && !node.name?.includes("account");
   const columns = tracks(items, "x", node.w, unit),
     rows = tracks(items, "y", node.h, unit);

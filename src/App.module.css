@@ -247,13 +247,26 @@
 .stage [data-layer="caseDisabled"] {
   opacity: 0.55;
 }
+.stage [data-layer="→26 | Báo cáo"] > .copy {
+  grid-area: 1 / 1 / -1 / -1 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center !important;
+  white-space: nowrap !important;
+}
 .restricted {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3em;
   color: var(--c696f74);
   cursor: help;
   pointer-events: auto;
 }
 .restricted:before {
-  content: "⊘ ";
+  content: "⊘";
+  line-height: 1;
 }
 .restricted:focus:after,
 .restricted:hover:after {
@@ -723,12 +736,12 @@
   color: inherit !important;
 }
 .stage .cell[data-dropdown] > .copy + .copy { display: none; }
-.stage .live:is([data-live="signal"],[data-live="assignee"]) {
+.stage .live:is([data-live="signal"],[data-live="assignee"],[data-live="guideSelect"]) {
   display: grid;
   grid-template-rows: minmax(0,1fr);
   align-items: center;
 }
-.stage[data-display] .live:is([data-live="signal"],[data-live="assignee"]) select {
+.stage[data-display] .live:is([data-live="signal"],[data-live="assignee"],[data-live="guideSelect"]) select {
   max-height: 100%;
 }
 .stage[data-display] select[aria-label="Chọn lỗi giả lập"] {
@@ -775,6 +788,11 @@
     transform: translateY(-50%);
   }
 }
+.stage .journalPopup[data-calendar="false"] {
+  padding: 4px;
+  border: 1px solid var(--ca8adb1);
+  box-shadow: 0 5px 14px #0a1c2929;
+}
 .stage .popup:not([data-calendar="true"]),
 .stage [data-layer^="Danh sách /"] {
   background-color: var(--dropdown-menu) !important;
@@ -785,7 +803,10 @@
   position: relative;
   align-items: center;
   justify-content: flex-start;
-  padding: .55em 1.8em .55em .8em;
+  min-height: 2.4em;
+  font-size: inherit;
+  font-weight: 500;
+  padding: .525em 1.8em .525em .8em;
   text-align: left;
   line-height: 1.35;
   white-space: normal;

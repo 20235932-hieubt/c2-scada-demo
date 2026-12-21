@@ -46,14 +46,17 @@ export function DropdownMenu({anchor,name,options,value,pick,close,children,jour
       }
       const menuWidth = Math.min(vw - 16, calendar ? Math.max(320, Math.min(376, r.width)) : width ?? r.width);
       el.style.width = menuWidth + "px";
-      const below = vh - r.bottom - 14;
-      const above = r.top - 14;
-      const up = below < Math.min(el.scrollHeight + 2, calendar ? 460 : 392) && above > below;
+      const gap = calendar ? 6 : 0;
+      const limit = calendar ? 460 : Math.min(vh * .55, 392);
+      if (!calendar && !width) el.style.fontSize = getComputedStyle(anchor).fontSize;
+      const below = vh - r.bottom - 8 - gap;
+      const above = r.top - 8 - gap;
+      const up = below < Math.min(el.scrollHeight + 2, limit) && above > below;
       Object.assign(el.style, {
         left: Math.max(8, Math.min(width ? r.right - menuWidth : r.left, vw - menuWidth - 8)) + "px",
-        top: up ? "auto" : r.bottom + 6 + "px",
-        bottom: up ? vh - r.top + 6 + "px" : "auto",
-        maxHeight: Math.max(0, Math.min(up ? above : below, calendar ? 460 : 392)) + "px",
+        top: up ? "auto" : r.bottom + gap + "px",
+        bottom: up ? vh - r.top + gap + "px" : "auto",
+        maxHeight: Math.max(0, Math.min(up ? above : below, limit)) + "px",
       });
     };
     const outside = (e: Event) => {
